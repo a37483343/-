@@ -29,11 +29,10 @@
 }
 
 .workflow-canvas .canvas-node.ecommerce-poster-node:not(.is-selected):not(.selected):hover .meta-instruction-output-stage {
-  border-color: rgba(226, 235, 230, 0.24) !important;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.058), rgba(255, 255, 255, 0.016)),
-    rgba(40, 42, 41, 0.92) !important;
+  border-color: rgba(36, 40, 49, 0.15) !important;
+  background: rgba(255, 255, 255, 0.95) !important;
 }
+
 
 .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.is-selected .meta-instruction-image-toolbar,
 .workflow-canvas .canvas-node.ecommerce-poster-node.ecommerce-poster-node.selected .meta-instruction-image-toolbar {

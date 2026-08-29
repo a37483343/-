@@ -34,7 +34,8 @@ interface AnnotationToolbarProps {
   onCancelLabel: () => void;
 }
 
-const QUICK_COLORS = ['#c93a3a', '#f97316', '#facc15', '#22c55e', '#38bdf8', '#6366f1', '#111827'];
+const QUICK_COLORS = ['#9e5854', '#9c7738', '#4a6b5d', '#4f6785', '#6f5e7c', '#242831'];
+
 
 function stopToolbarPointer(event: PointerEvent<HTMLElement>) {
   event.stopPropagation();

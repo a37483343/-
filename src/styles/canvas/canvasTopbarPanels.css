@@ -344,10 +344,10 @@
 }
 
 .workflow-canvas .canvas-tool-button--run {
-  --tool-icon-bg: linear-gradient(180deg, #e2ffd9, #82f46e);
-  --tool-icon-border: rgba(130, 244, 110, 0.72);
-  --tool-icon-ink: #103006;
-  --tool-icon-shadow: rgba(130, 244, 110, 0.16);
+  --tool-icon-bg: rgba(74, 107, 93, 0.12);
+  --tool-icon-border: rgba(74, 107, 93, 0.3);
+  --tool-icon-ink: #4a6b5d;
+  --tool-icon-shadow: none;
 }
 
 /* Generator nodes use the control dock for selection feedback; do not draw an outer glow frame. */
@@ -376,52 +376,73 @@ html[data-canvas-theme] .workflow-canvas.workflow-canvas .canvas-node.generator-
 
 .workflow-canvas .canvas-tool-button--import,
 .workflow-canvas .canvas-tool-button--minimap {
-  --tool-icon-bg: linear-gradient(180deg, #d9eaff, #86b8ff);
-  --tool-icon-border: rgba(134, 184, 255, 0.68);
-  --tool-icon-ink: #0a2b58;
-  --tool-icon-shadow: rgba(134, 184, 255, 0.14);
+  --tool-icon-bg: #f1f3f5;
+  --tool-icon-border: rgba(0, 0, 0, 0.08);
+  --tool-icon-ink: #3c4450;
+  --tool-icon-shadow: none;
 }
 
 .workflow-canvas .canvas-tool-button--cleanup,
 .workflow-canvas .canvas-tool-button--knowledge {
-  --tool-icon-bg: linear-gradient(180deg, #dafce8, #76df9f);
-  --tool-icon-border: rgba(118, 223, 159, 0.66);
-  --tool-icon-ink: #0b321a;
-  --tool-icon-shadow: rgba(118, 223, 159, 0.14);
+  --tool-icon-bg: rgba(74, 107, 93, 0.08);
+  --tool-icon-border: rgba(74, 107, 93, 0.2);
+  --tool-icon-ink: #4a6b5d;
+  --tool-icon-shadow: none;
 }
 
 .workflow-canvas .canvas-tool-button--announcement {
-  --tool-icon-bg: linear-gradient(180deg, #fff0bb, #f2c85b);
-  --tool-icon-border: rgba(242, 200, 91, 0.68);
-  --tool-icon-ink: #322506;
-  --tool-icon-shadow: rgba(242, 200, 91, 0.15);
+  --tool-icon-bg: rgba(156, 119, 56, 0.08);
+  --tool-icon-border: rgba(156, 119, 56, 0.2);
+  --tool-icon-ink: #9c7738;
+  --tool-icon-shadow: none;
 }
 
 .workflow-canvas .canvas-tool-button--logs {
-  --tool-icon-bg: linear-gradient(180deg, #e3f2ff, #9ab6d8);
-  --tool-icon-border: rgba(154, 182, 216, 0.66);
-  --tool-icon-ink: #10273e;
-  --tool-icon-shadow: rgba(154, 182, 216, 0.12);
+  --tool-icon-bg: #f1f3f5;
+  --tool-icon-border: rgba(0, 0, 0, 0.08);
+  --tool-icon-ink: #5e6673;
+  --tool-icon-shadow: none;
+}
+
+.workflow-canvas .canvas-tool-button--compact-toggle {
+  --tool-icon-bg: #f1f3f5;
+  --tool-icon-border: rgba(0, 0, 0, 0.08);
+  --tool-icon-ink: #5e6673;
+  --tool-icon-shadow: none;
 }
 
 .workflow-canvas .canvas-tool-button.is-active {
-  border-color: var(--tool-icon-border, rgba(82, 245, 159, 0.64)) !important;
-  color: var(--miro-ink) !important;
-  background: var(--tool-active-bg, rgba(82, 245, 159, 0.12)) !important;
+  border-color: rgba(36, 40, 49, 0.25) !important;
+  color: #18191b !important;
+  background: #f1f3f5 !important;
 }
 
 .workflow-canvas .canvas-tool-button.is-active .canvas-tool-icon {
-  border-color: rgba(154, 255, 196, 0.82) !important;
+  border-color: rgba(0, 0, 0, 0.12) !important;
+  color: #18191b !important;
+  background: #e5e8eb !important;
+}
+
+
+.workflow-canvas .canvas-tool-button.glass-button--primary {
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  background: #ffffff !important;
+  color: #18191b !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02) !important;
+}
+
+.workflow-canvas .canvas-tool-button.glass-button--primary:hover {
+  border-color: rgba(36, 40, 49, 0.25) !important;
+  background: #f8fafc !important;
 }
 
 .workflow-canvas .canvas-tool-button.glass-button--primary .canvas-tool-icon {
-  border-color: var(--tool-icon-border, rgba(2, 43, 22, 0.18)) !important;
-  color: var(--tool-icon-ink, #022b16) !important;
-  background: var(--tool-icon-bg, rgba(2, 43, 22, 0.1)) !important;
-  box-shadow:
-    0 9px 22px var(--tool-icon-shadow, rgba(53, 242, 143, 0.12)),
-    inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+  border-color: var(--tool-icon-border, rgba(74, 107, 93, 0.25)) !important;
+  color: var(--tool-icon-ink, #4a6b5d) !important;
+  background: var(--tool-icon-bg, rgba(74, 107, 93, 0.1)) !important;
+  box-shadow: none !important;
 }
+
 
 .workflow-canvas .canvas-tool-button.glass-button--warning .canvas-tool-icon {
   border-color: rgba(245, 197, 66, 0.62) !important;

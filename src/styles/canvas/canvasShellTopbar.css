@@ -33,11 +33,9 @@
   width: 28px;
   height: 28px;
   align-self: center;
-  border-radius: 16px;
-  object-fit: cover;
-  box-shadow:
-    0 6px 16px rgba(20, 68, 84, 0.14),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.74);
+  border-radius: 7px;
+  object-fit: contain;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
 }
 
 .workflow-canvas .canvas-brand strong,

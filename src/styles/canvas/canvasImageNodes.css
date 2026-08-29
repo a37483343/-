@@ -873,29 +873,6 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.generator-node:not(
   column-gap: 18px !important;
 }
 
-.workflow-canvas .canvas-topbar-actions {
-  grid-column: 2 !important;
-}
-
-.workflow-canvas .canvas-tool-icon {
-  border: 1px solid var(--tool-icon-border, rgba(82, 245, 159, 0.62)) !important;
-  color: var(--tool-icon-ink, #022b16) !important;
-  background: var(--tool-icon-bg, linear-gradient(180deg, var(--accent-2), var(--accent))) !important;
-  box-shadow:
-    0 9px 22px var(--tool-icon-shadow, rgba(53, 242, 143, 0.16)),
-    inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
-}
-
-.workflow-canvas .canvas-tool-icon {
-  border-radius: 16px !important;
-}
-
-.workflow-canvas .canvas-tool-icon svg {
-  color: currentColor !important;
-  stroke-width: 2.45 !important;
-  filter: none !important;
-}
-
 .workflow-canvas .canvas-api-settings-popover-shell {
   position: fixed !important;
   top: 84px !important;

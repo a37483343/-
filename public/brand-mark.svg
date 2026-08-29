@@ -1,8 +1,45 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-labelledby="title">
-  <title id="title">潮丸 Flow AI</title>
-  <rect width="48" height="48" rx="12" fill="#C7F35A"/>
-  <circle cx="24" cy="24" r="13.6" fill="#000000"/>
-  <circle cx="24" cy="24" r="4.8" fill="#C7F35A"/>
-  <path d="M14.8 16 19.6 20.8M33.2 16 28.4 20.8M14.8 32 19.6 27.2M33.2 32 28.4 27.2" fill="none" stroke="#C7F35A" stroke-linecap="round" stroke-width="2"/>
-  <path d="M8.8 36.4 18.4 28.8M39.2 36.4 29.6 28.8" fill="none" stroke="#000000" stroke-linecap="round" stroke-width="4"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgL" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="60%" stop-color="#f4f6f9"/>
+      <stop offset="100%" stop-color="#e2e6ed"/>
+    </linearGradient>
+    <radialGradient id="centerCoreL" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#464e5d"/>
+      <stop offset="50%" stop-color="#242831"/>
+      <stop offset="100%" stop-color="#101216"/>
+    </radialGradient>
+    <filter id="shadowL" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="16" stdDeviation="20" flood-color="#18191b" flood-opacity="0.12"/>
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#18191b" flood-opacity="0.06"/>
+    </filter>
+    <filter id="coreShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#18191b" flood-opacity="0.25"/>
+    </filter>
+  </defs>
+
+  <!-- Base Squircle -->
+  <g filter="url(#shadowL)">
+    <rect x="36" y="36" width="440" height="440" rx="104" fill="url(#bgL)" stroke="rgba(0,0,0,0.06)" stroke-width="1.5"/>
+    <rect x="38" y="38" width="436" height="436" rx="102" fill="none" stroke="rgba(255,255,255,0.95)" stroke-width="2"/>
+  </g>
+
+  <!-- Orbit 1 (Tilted -45 deg, Sage Green) -->
+  <ellipse cx="256" cy="256" rx="138" ry="46" fill="none" stroke="#4a6b5d" stroke-width="14" transform="rotate(-45 256 256)" stroke-linecap="round" opacity="0.85"/>
+  <circle cx="160" cy="160" r="14" fill="#a4e4cb" stroke="#ffffff" stroke-width="3" filter="url(#coreShadow)"/>
+
+  <!-- Orbit 2 (Tilted +45 deg, Fog Blue-Grey) -->
+  <ellipse cx="256" cy="256" rx="138" ry="46" fill="none" stroke="#4f6785" stroke-width="12" transform="rotate(45 256 256)" stroke-linecap="round" opacity="0.75"/>
+  <circle cx="352" cy="160" r="12" fill="#ffd98a" stroke="#ffffff" stroke-width="3" filter="url(#coreShadow)"/>
+
+  <!-- Orbit 3 (Horizontal, Charcoal Subtle) -->
+  <ellipse cx="256" cy="256" rx="134" ry="40" fill="none" stroke="#242831" stroke-width="8" stroke-linecap="round" opacity="0.4"/>
+
+  <!-- Center Solid Core Orb -->
+  <g filter="url(#coreShadow)">
+    <circle cx="256" cy="256" r="62" fill="url(#centerCoreL)" stroke="#ffffff" stroke-width="3.5"/>
+    <circle cx="236" cy="236" r="18" fill="#ffffff" opacity="0.55"/>
+    <circle cx="256" cy="256" r="12" fill="#6ea38e"/>
+  </g>
 </svg>

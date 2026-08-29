@@ -3,6 +3,7 @@ import { SelectionLayer } from '../../canvas/layers/SelectionLayer';
 import { CanvasCreateMenu, ConnectionActionMenu, type CanvasConnectionActionType, type ConnectionActionMenuState } from './CanvasContextMenus';
 import { CanvasHud, CanvasMinimap } from './CanvasHud';
 import { CanvasInspector } from './CanvasInspector';
+import { CanvasLayoutInspectorLayer } from './CanvasLayoutInspectorLayer';
 import { CanvasRunQueuePanel } from './CanvasRunQueuePanel';
 import { CanvasWorkflowTemplateRail } from './CanvasWorkflowTemplateRail';
 import { CanvasMultiSelectionConnector } from './CanvasMultiSelectionConnector';
@@ -18,6 +19,7 @@ export interface WorkflowCanvasOverlayLayerProps {
   createMenuProps: ComponentProps<typeof CanvasCreateMenu> | null;
   multiSelectionConnectorProps: ComponentProps<typeof CanvasMultiSelectionConnector> | null;
   inspectorProps: ComponentProps<typeof CanvasInspector> | null;
+  layoutInspectorProps?: ComponentProps<typeof CanvasLayoutInspectorLayer> | null;
   runQueueProps: ComponentProps<typeof CanvasRunQueuePanel>;
   workflowTemplateRailProps: ComponentProps<typeof CanvasWorkflowTemplateRail> | null;
 }
@@ -33,12 +35,17 @@ export const WorkflowCanvasOverlayLayer = memo(function WorkflowCanvasOverlayLay
   createMenuProps,
   multiSelectionConnectorProps,
   inspectorProps,
+  layoutInspectorProps,
   runQueueProps,
   workflowTemplateRailProps,
 }: WorkflowCanvasOverlayLayerProps) {
   return (
     <>
       <SelectionLayer registerSelectionBoxElement={registerSelectionBoxElement} />
+
+      {layoutInspectorProps ? (
+        <CanvasLayoutInspectorLayer {...layoutInspectorProps} />
+      ) : null}
 
       {workflowTemplateRailProps ? (
         <CanvasWorkflowTemplateRail {...workflowTemplateRailProps} />

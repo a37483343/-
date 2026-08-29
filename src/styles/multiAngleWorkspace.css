@@ -6,11 +6,11 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
-  color: #f2f5f3;
-  color-scheme: dark;
-  background: rgba(5, 7, 9, 0.78);
-  backdrop-filter: blur(9px);
-  -webkit-backdrop-filter: blur(9px);
+  color: #18191b;
+  color-scheme: light;
+  background: rgba(245, 246, 248, 0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
 }
 
 .multi-angle-workspace__chrome {
@@ -19,11 +19,15 @@
   width: min(1120px, calc(100vw - 48px));
   height: min(860px, calc(100dvh - 48px));
   overflow: hidden;
-  border: 1px solid rgba(235, 242, 239, 0.14);
-  border-radius: 16px;
-  background: #0d0f12;
-  box-shadow: 0 28px 84px rgba(0, 0, 0, 0.56);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.02),
+    0 24px 64px -8px rgba(0, 0, 0, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
+
 
 .multi-angle-workspace button,
 .multi-angle-workspace select,

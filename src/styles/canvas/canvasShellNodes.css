@@ -8,6 +8,7 @@
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   animation: none !important;
+  transition: border-color 140ms ease, box-shadow 160ms ease;
 }
 
 .workflow-canvas .canvas-node:hover {
@@ -17,8 +18,8 @@
 
 .workflow-canvas .canvas-node.is-selected,
 .workflow-canvas .canvas-node.selected {
-  border-color: var(--miro-border) !important;
-  box-shadow: none !important;
+  border-color: #242831 !important;
+  box-shadow: 0 0 0 2px #242831, 0 8px 24px rgba(0, 0, 0, 0.08) !important;
   outline: none !important;
 }
 
@@ -35,9 +36,10 @@
 
 .workflow-canvas .canvas-node.generator-node.is-selected .node-preview-stage,
 .workflow-canvas .canvas-node.generator-node.selected .node-preview-stage {
-  border-color: var(--miro-border) !important;
+  border-color: #242831 !important;
   border-radius: 16px !important;
   overflow: hidden !important;
+  box-shadow: 0 0 0 2px #242831, 0 8px 24px rgba(0, 0, 0, 0.08) !important;
   clip-path: inset(0 round var(--canvas-radius-node)) !important;
 }
 
@@ -92,7 +94,8 @@
 .workflow-canvas .canvas-node > .image-preview-future-toolbar {
   position: absolute !important;
   z-index: 80 !important;
-  top: -74px !important;
+  bottom: calc(100% + 8px) !important;
+  top: auto !important;
   left: 50% !important;
   transform: translateX(-50%) !important;
   display: inline-flex !important;
@@ -145,14 +148,21 @@
   letter-spacing: 0 !important;
   box-shadow: none !important;
   cursor: pointer !important;
+  transition: border-color 140ms ease, background 140ms ease, transform 140ms ease, box-shadow 140ms ease;
 }
 
-.workflow-canvas .image-preview-future-button:hover,
-.workflow-canvas .image-preview-future-button:focus-visible {
+.workflow-canvas .image-preview-future-button:hover {
   border-color: var(--miro-border-strong) !important;
   background: var(--miro-surface) !important;
   color: var(--miro-ink) !important;
-  outline: none !important;
+}
+
+.workflow-canvas .image-preview-future-button:focus-visible {
+  border-color: var(--miro-primary) !important;
+  background: var(--miro-surface) !important;
+  color: var(--miro-ink) !important;
+  outline: 2px solid #242831 !important;
+  outline-offset: 2px !important;
 }
 
 .workflow-canvas .image-preview-future-button:active {

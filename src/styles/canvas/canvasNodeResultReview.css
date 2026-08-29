@@ -11,16 +11,16 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 36px;
+  min-height: 34px;
   padding: 0 11px;
-  border: 1px solid rgba(226, 239, 231, 0.22);
-  border-radius: 16px;
-  color: #eef6f0;
-  background: rgba(16, 21, 19, 0.86);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 8px;
+  color: #18191b;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 8px 24px -4px rgba(0, 0, 0, 0.08);
   font: inherit;
   font-size: 11px;
-  font-weight: 680;
+  font-weight: 600;
   cursor: pointer;
   backdrop-filter: blur(12px) saturate(120%);
   -webkit-backdrop-filter: blur(12px) saturate(120%);
@@ -29,16 +29,17 @@
 
 .workflow-canvas .node-result-review-trigger:hover,
 .workflow-canvas .node-result-review-trigger:focus-visible {
-  border-color: rgba(185, 255, 85, 0.58);
-  color: #e7ffc7;
-  background: rgba(28, 37, 31, 0.94);
+  border-color: rgba(36, 40, 49, 0.25);
+  color: #18191b;
+  background: #ffffff;
 }
 
 .workflow-canvas .node-result-review-trigger:focus-visible,
 .workflow-canvas .node-result-review input:focus-visible {
-  outline: 2px solid rgba(185, 255, 85, 0.86);
+  outline: 2px solid rgba(36, 40, 49, 0.3);
   outline-offset: 2px;
 }
+
 
 .workflow-canvas .node-result-review,
 .workflow-canvas .node-result-review__stage {
@@ -50,8 +51,8 @@
 
 .workflow-canvas .node-result-review {
   z-index: 9;
-  color: #edf4ef;
-  background: #141918;
+  color: #18191b;
+  background: #ffffff;
 }
 
 .workflow-canvas .canvas-node.is-result-review-open > .node-delete-button {
@@ -64,7 +65,7 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: #141918;
+  background: #ffffff;
 }
 
 .workflow-canvas .node-result-review__image.is-result {
@@ -97,22 +98,22 @@
   align-items: center;
   min-height: 22px;
   padding: 0 8px;
-  border: 1px solid rgba(226, 239, 231, 0.18);
+  border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 16px;
-  color: rgba(239, 246, 241, 0.9);
-  background: rgba(15, 20, 18, 0.58);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  color: #18191b;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
   font-size: 9px;
   font-weight: 650;
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  opacity: 0.72;
+  opacity: 0.85;
   transition: opacity 160ms ease, background 160ms ease;
 }
 
 .workflow-canvas .node-result-review:hover .node-result-review__badges span,
 .workflow-canvas .node-result-review:focus-within .node-result-review__badges span {
-  background: rgba(15, 20, 18, 0.78);
+  background: rgba(255, 255, 255, 0.98);
   opacity: 1;
 }
 
@@ -122,7 +123,7 @@
   top: 0;
   bottom: 0;
   width: 1px;
-  background: rgba(240, 248, 242, 0.9);
+  background: rgba(36, 40, 49, 0.4);
   pointer-events: none;
 }
 
@@ -135,11 +136,11 @@
   justify-content: center;
   width: 34px;
   height: 34px;
-  border: 1px solid rgba(240, 248, 242, 0.72);
+  border: 1px solid rgba(0, 0, 0, 0.12);
   border-radius: 50%;
-  color: #eef7f1;
-  background: #17201a;
-  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.4);
+  color: #18191b;
+  background: #ffffff;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
   transform: translate(-50%, -50%);
 }
 
@@ -161,15 +162,16 @@
   top: 10px;
   left: 50%;
   padding: 5px 9px;
-  border: 1px solid rgba(226, 239, 231, 0.14);
+  border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 16px;
-  color: #c0cbc4;
-  background: rgba(15, 20, 18, 0.78);
+  color: #5e6673;
+  background: rgba(255, 255, 255, 0.9);
   font-size: 9.5px;
   transform: translateX(-50%);
   white-space: nowrap;
   pointer-events: none;
 }
+
 
 .workflow-canvas .generation-review-toolbar {
   flex-wrap: nowrap !important;

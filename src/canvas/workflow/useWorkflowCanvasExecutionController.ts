@@ -81,6 +81,8 @@ export function useWorkflowCanvasExecutionController({
     closeCreateMenu: floating.closeCreateMenu,
     closeConnectionActionMenu: floating.closeConnectionActionMenu,
     pushToast: stores.pushToast,
+    allNodes: graph.nodes,
+    allEdges: graph.canvasEdges,
   });
   const files = useWorkflowCanvasFileCommands({
     addImageFiles: nodes.addImageFiles,

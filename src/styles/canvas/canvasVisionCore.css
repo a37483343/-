@@ -1419,11 +1419,26 @@
 }
 
 .workflow-canvas.theme-dark .canvas-node:hover .connection-handle.is-passive-handle,
-.workflow-canvas.theme-dark .connection-handle.is-passive-handle:hover,
+.workflow-canvas.theme-dark .connection-handle.is-passive-handle:hover {
+  opacity: 1 !important;
+  background: #ffffff !important;
+  border-color: #242831 !important;
+}
+
+.workflow-canvas.theme-dark .connection-handle.is-passive-handle {
+  background: #ffffff !important;
+  border: 2px solid #5e6673 !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12) !important;
+}
+
 .workflow-canvas.theme-dark .connection-handle.is-selected-handle {
   opacity: 1 !important;
-  background: #142219 !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(0, 0, 0, 0.16) !important;
+  color: #18191b !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.08) !important;
 }
+
 
 /* Compact floating chrome. */
 .workflow-canvas.theme-dark .canvas-workspace-rail-main,
@@ -1431,70 +1446,75 @@
 #root .workflow-canvas.theme-dark .canvas-topbar > .canvas-brand,
 #root .workflow-canvas.theme-dark .canvas-topbar .canvas-topbar-toolstrip,
 #root .workflow-canvas.theme-dark .canvas-topbar > .canvas-topbar-actions {
-  border-color: rgba(219, 255, 229, 0.11) !important;
-  background: rgba(18, 22, 21, 0.96) !important;
-  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.42) !important;
+  border-color: rgba(0, 0, 0, 0.08) !important;
+  background: rgba(255, 255, 255, 0.85) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 16px 48px -8px rgba(0, 0, 0, 0.08) !important;
+  backdrop-filter: blur(24px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
 }
 
 .workflow-canvas.theme-dark .canvas-workspace-rail-button {
-  color: #7f8e85 !important;
+  color: #5e6673 !important;
 }
 
 .workflow-canvas.theme-dark .canvas-workspace-rail-button:hover {
-  color: #d9e5dd !important;
-  background: rgba(255, 255, 255, 0.04) !important;
+  color: #18191b !important;
+  background: rgba(0, 0, 0, 0.04) !important;
 }
 
 .workflow-canvas.theme-dark .canvas-workspace-rail-button.is-active {
-  color: #d9ff9d !important;
-  background: rgba(185, 255, 85, 0.09) !important;
+  color: #18191b !important;
+  background: rgba(36, 40, 49, 0.08) !important;
 }
 
 .workflow-canvas.theme-dark .canvas-workspace-rail-button.is-active::before {
-  background: var(--canvas-vision-lime) !important;
-  box-shadow: 0 0 10px rgba(185, 255, 85, 0.5) !important;
+  background: #242831 !important;
+  box-shadow: none !important;
 }
 
 .workflow-canvas.theme-dark .glass-button,
 .workflow-canvas.theme-dark .ghost-button,
 .workflow-canvas.theme-dark .compact-button,
 .workflow-canvas.theme-dark button.icon-button {
-  border-color: rgba(219, 255, 229, 0.1) !important;
-  color: #cad6ce !important;
-  background: #222827 !important;
+  border-color: rgba(0, 0, 0, 0.08) !important;
+  color: #18191b !important;
+  background: #ffffff !important;
 }
 
 .workflow-canvas.theme-dark .glass-button--primary {
-  border-color: #e7f8e4 !important;
-  color: #112014 !important;
-  background: linear-gradient(180deg, #f5fff2, #dbeed7) !important;
+  border: 0 !important;
+  color: #ffffff !important;
+  background: #242831 !important;
 }
 
 .workflow-canvas.theme-dark .canvas-tool-button--stop {
-  border-color: rgba(230, 182, 80, 0.4) !important;
-  color: #f4d58c !important;
-  background: rgba(230, 182, 80, 0.1) !important;
+  border-color: rgba(158, 88, 84, 0.3) !important;
+  color: #9e5854 !important;
+  background: rgba(158, 88, 84, 0.08) !important;
 }
 
 .workflow-canvas.theme-dark .canvas-minimap,
 .workflow-canvas.theme-dark .canvas-zoom,
 .workflow-canvas.theme-dark .canvas-bottom-right-hud > .canvas-hud-panel {
-  border-color: rgba(219, 255, 229, 0.1) !important;
-  background: rgba(18, 22, 21, 0.96) !important;
+  border-color: rgba(0, 0, 0, 0.08) !important;
+  background: rgba(255, 255, 255, 0.9) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 16px 48px -8px rgba(0, 0, 0, 0.08) !important;
+  backdrop-filter: blur(24px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
 }
 
 .workflow-canvas.theme-dark .canvas-minimap-stage {
-  --canvas-minimap-node-fill: rgba(102, 230, 164, 0.38);
-  --canvas-minimap-node-border: rgba(137, 244, 180, 0.66);
-  --canvas-minimap-selected-fill: rgba(105, 202, 139, 0.72);
-  --canvas-minimap-selected-border: rgba(126, 197, 238, 0.86);
-  --canvas-minimap-edge-stroke: rgba(192, 208, 199, 0.52);
-  background: #1a201f !important;
+  --canvas-minimap-node-fill: rgba(74, 107, 93, 0.38);
+  --canvas-minimap-node-border: rgba(74, 107, 93, 0.66);
+  --canvas-minimap-selected-fill: rgba(36, 40, 49, 0.72);
+  --canvas-minimap-selected-border: #242831;
+  --canvas-minimap-edge-stroke: rgba(60, 68, 80, 0.3);
+  background: #f8fafc !important;
 }
 
 .workflow-canvas.theme-dark .canvas-minimap,
 .workflow-canvas.theme-dark .canvas-zoom {
-  background: #181d1d !important;
+  background: rgba(255, 255, 255, 0.9) !important;
 }
 
 /* Align the API island with the zoom island as one bottom-left HUD group. */
@@ -1527,9 +1547,9 @@
 
 .workflow-canvas.theme-dark .canvas-zoom > span {
   min-width: 48px;
-  color: #d8e3dc;
+  color: #18191b;
   font-size: 12px;
-  font-weight: 760;
+  font-weight: 600;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
@@ -1548,6 +1568,7 @@
 
 .workflow-canvas.theme-dark .canvas-zoom .canvas-fit-button {
   padding-inline: 9px !important;
+
 }
 
 .workflow-canvas.theme-dark .canvas-zoom .canvas-pan-settings--zoom {
@@ -1568,16 +1589,27 @@
   width: 40px !important;
   min-width: 40px !important;
   padding: 0 !important;
-  border-color: rgba(219, 255, 229, 0.1) !important;
-  border-radius: 16px !important;
-  color: #9ba9a0 !important;
-  background: #222827 !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 8px !important;
+  color: #5e6673 !important;
+  background: #ffffff !important;
+}
+
+.workflow-canvas.theme-dark .canvas-zoom .canvas-pan-settings--zoom .canvas-pan-settings-trigger:hover {
+  border-color: rgba(36, 40, 49, 0.25) !important;
+  color: #18191b !important;
+  background: #f8fafc !important;
 }
 
 .workflow-canvas.theme-dark .canvas-zoom .canvas-pan-settings-popover {
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  background: #ffffff !important;
+  color: #18191b !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 16px 48px -8px rgba(0, 0, 0, 0.08) !important;
   right: 0 !important;
   bottom: 52px !important;
 }
+
 
 .workflow-canvas.theme-dark .canvas-minimap {
   left: 101px !important;
@@ -1836,14 +1868,12 @@
 /* One quiet command rail replaces the visually disconnected top islands. */
 @media (min-width: 981px) {
   #root .workflow-canvas.theme-dark.workflow-canvas .canvas-topbar.floating-glass-toolbar.canvas-topbar--miro {
-    border: 1px solid rgba(219, 255, 229, 0.11) !important;
+    border: 1px solid rgba(0, 0, 0, 0.08) !important;
     border-radius: 16px !important;
-    background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent),
-      rgba(13, 17, 15, 0.94) !important;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34) !important;
-    backdrop-filter: blur(18px) saturate(125%) !important;
-    -webkit-backdrop-filter: blur(18px) saturate(125%) !important;
+    background: rgba(255, 255, 255, 0.85) !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 16px 48px -8px rgba(0, 0, 0, 0.08) !important;
+    backdrop-filter: blur(24px) saturate(180%) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
   }
 
   #root .workflow-canvas.theme-dark .canvas-topbar > .canvas-brand,
@@ -1858,7 +1888,7 @@
   }
 
   #root .workflow-canvas.theme-dark .canvas-topbar > .canvas-brand {
-    border-right: 1px solid rgba(219, 255, 229, 0.085) !important;
+    border-right: 1px solid rgba(0, 0, 0, 0.08) !important;
   }
 
   #root .workflow-canvas.theme-dark .canvas-topbar > .canvas-topbar-center {
@@ -1870,20 +1900,21 @@
   }
 
   #root .workflow-canvas.theme-dark .canvas-topbar > .canvas-topbar-actions {
-    border-left: 1px solid rgba(219, 255, 229, 0.085) !important;
+    border-left: 1px solid rgba(0, 0, 0, 0.08) !important;
   }
 
   .workflow-canvas.theme-dark:has(.canvas-run-queue):not(.codex-sidecar-expanded) .ai-assistant-sidebar.is-collapsed {
     z-index: 121 !important;
     border: 0 !important;
-    border-right: 1px solid rgba(219, 255, 229, 0.085) !important;
-    border-left: 1px solid rgba(219, 255, 229, 0.085) !important;
+    border-right: 1px solid rgba(0, 0, 0, 0.08) !important;
+    border-left: 1px solid rgba(0, 0, 0, 0.08) !important;
     border-radius: 0 !important;
-    background: rgba(255, 255, 255, 0.018) !important;
+    background: rgba(0, 0, 0, 0.02) !important;
     box-shadow: none !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }
+
 }
 
 /* Anchor image actions to the selected node instead of a fixed negative top offset. */
@@ -1999,33 +2030,39 @@
 
 #root .workflow-canvas.workflow-canvas .canvas-node.is-image-surface-node:is(.is-selected, .selected):not(.is-compact-image-surface) {
   position: relative !important;
-  display: block !important;
-  overflow: visible !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
 }
 
 #root .workflow-canvas.workflow-canvas .canvas-node.is-image-surface-node:is(.is-selected, .selected):not(.is-compact-image-surface) > .free-node-title {
-  position: absolute !important;
-  top: auto !important;
-  right: 0 !important;
-  bottom: calc(100% + 6px) !important;
-  left: 0 !important;
+  position: relative !important;
+  top: 0 !important;
+  right: auto !important;
+  bottom: auto !important;
+  left: auto !important;
   z-index: 12 !important;
   box-sizing: border-box !important;
   width: 100% !important;
-  height: 32px !important;
-  min-height: 32px !important;
+  height: 38px !important;
+  min-height: 38px !important;
   margin: 0 !important;
+  border-radius: 18px 18px 0 0 !important;
+  border: 0 !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06) !important;
+  background: #ffffff !important;
   transform: none !important;
 }
 
 #root .workflow-canvas.workflow-canvas .canvas-node.is-image-surface-node:is(.is-selected, .selected):not(.is-compact-image-surface) > .node-media-shell.node-media-shell {
-  position: absolute !important;
-  inset: 1px !important;
+  position: relative !important;
+  flex: 1 1 auto !important;
   box-sizing: border-box !important;
-  width: auto !important;
-  height: auto !important;
+  width: 100% !important;
+  height: 100% !important;
   min-height: 0 !important;
   margin: 0 !important;
+  padding: 8px !important;
 }
 
 #root .workflow-canvas.workflow-canvas .canvas-node.is-image-surface-node:is(.is-selected, .selected):not(.is-compact-image-surface) > .node-media-shell.node-media-shell > .node-preview-stage {
@@ -2035,31 +2072,1235 @@
   max-height: none !important;
 }
 
+/* Node card unified shell, gentle shadows & clean selection outline */
+#root .workflow-canvas .canvas-node {
+  border-radius: 18px !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 8px 24px -4px rgba(0, 0, 0, 0.06) !important;
+}
+
+#root .workflow-canvas .canvas-node:is(.is-selected, .selected) {
+  border-color: #4a6b5d !important;
+  box-shadow: 0 0 0 2px #4a6b5d, 0 12px 32px -4px rgba(74, 107, 93, 0.16) !important;
+}
+
 /* Keep the desktop command rail visually centered in the space between the
    brand block and the right-side actions. The compact/sidecar layouts keep
    their left-anchored rail so their controls remain reachable. */
-@media (min-width: 1281px) {
-  #root .workflow-canvas.theme-dark:not(.codex-sidecar-expanded) .canvas-topbar > .canvas-topbar-center {
-    justify-content: center !important;
-  }
+/* ==========================================================================
+   Layout Inspector & Canvas Auto-Tidy Enhanced Styles
+   ========================================================================== */
 
-  #root .workflow-canvas.theme-dark:not(.codex-sidecar-expanded) .canvas-topbar .canvas-topbar-toolstrip {
-    justify-content: center !important;
+/* Topbar Auto-Layout & Inspector Buttons */
+.canvas-tool-button--autolayout:hover {
+  color: #4a6b5d !important;
+  border-color: rgba(74, 107, 93, 0.35) !important;
+}
+
+.canvas-tool-button--inspector.has-issues {
+  color: #b54a3e !important;
+  border-color: rgba(181, 74, 62, 0.35) !important;
+  background: rgba(181, 74, 62, 0.08) !important;
+  animation: inspectorAttentionPulse 2.4s ease-in-out infinite;
+}
+
+@keyframes inspectorAttentionPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(181, 74, 62, 0);
+  }
+  50% {
+    box-shadow: 0 0 0 3px rgba(181, 74, 62, 0.18);
   }
 }
 
-/* The expanded Codex sidecar still leaves enough room on wide desktops.
-   Center the complete tool group inside its grid track so it does not remain
-   visually attached to the brand block, while Run/Stop keeps its own column. */
-@media (min-width: 1601px) {
-  #root .workflow-canvas.theme-dark.codex-sidecar-expanded .canvas-topbar > .canvas-topbar-center {
-    justify-content: center !important;
-  }
+/* Layout Inspector Diagnostic Layer */
+.canvas-layout-inspector-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 85;
+}
 
-  #root .workflow-canvas.theme-dark.codex-sidecar-expanded .canvas-topbar .canvas-topbar-toolstrip {
-    justify-content: center !important;
+/* In-World Diagnostic Boxes */
+.canvas-layout-inspector-box {
+  position: absolute;
+  border-radius: 12px;
+  box-sizing: border-box;
+  pointer-events: auto;
+  transition: all 160ms ease;
+}
+
+.canvas-layout-inspector-box.is-overlap {
+  border: 2px solid #e04b4b;
+  background: rgba(224, 75, 75, 0.18);
+  box-shadow: 0 0 0 3px rgba(224, 75, 75, 0.15), 0 8px 24px rgba(224, 75, 75, 0.25);
+  animation: overlapBoxPulse 1.8s ease-in-out infinite;
+}
+
+.canvas-layout-inspector-box.is-too-close {
+  border: 2px dashed #d48e33;
+  background: rgba(212, 142, 51, 0.08);
+  box-shadow: 0 0 0 2px rgba(212, 142, 51, 0.12);
+}
+
+@keyframes overlapBoxPulse {
+  0%, 100% {
+    border-color: #e04b4b;
+    background: rgba(224, 75, 75, 0.15);
+  }
+  50% {
+    border-color: #ff3333;
+    background: rgba(224, 75, 75, 0.26);
   }
 }
 
-/* Daylight counterpart for the compact generator summary. Keep the same
-   hierarchy and geometry while switching only the surface/ink tokens. */
+.canvas-layout-inspector-badge {
+  position: absolute;
+  top: -12px;
+  left: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: #e04b4b;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(224, 75, 75, 0.4);
+  white-space: nowrap;
+}
+
+.canvas-layout-inspector-badge.is-warning {
+  background: #d48e33;
+  box-shadow: 0 2px 8px rgba(212, 142, 51, 0.35);
+}
+
+/* Floating Diagnostics HUD */
+.canvas-layout-inspector-hud {
+  position: absolute;
+  top: 76px;
+  left: 88px;
+  width: 320px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(0, 0, 0, 0.09);
+  border-radius: 18px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  pointer-events: auto;
+  z-index: 90;
+  animation: inspectorSlideIn 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes inspectorSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.canvas-layout-inspector-hud-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.canvas-layout-inspector-hud-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #18191b;
+}
+
+.canvas-layout-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.canvas-layout-status-dot.is-ok {
+  background: #4a6b5d;
+  box-shadow: 0 0 6px rgba(74, 107, 93, 0.6);
+}
+
+.canvas-layout-status-dot.is-alert {
+  background: #e04b4b;
+  box-shadow: 0 0 6px rgba(224, 75, 75, 0.6);
+}
+
+.canvas-layout-inspector-close {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 0;
+  background: transparent;
+  color: #8d9b92;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: all 140ms ease;
+}
+
+.canvas-layout-inspector-close:hover {
+  background: rgba(0, 0, 0, 0.05);
+  color: #18191b;
+}
+
+.canvas-layout-inspector-hud-body {
+  font-size: 12px;
+  color: #5e6673;
+}
+
+.canvas-layout-inspector-clean {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #4a6b5d;
+  background: rgba(74, 107, 93, 0.08);
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+.canvas-layout-inspector-issue-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.canvas-layout-inspector-issue-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.canvas-layout-inspector-issue-list li.is-danger {
+  background: rgba(224, 75, 75, 0.09);
+  color: #b53838;
+}
+
+.canvas-layout-inspector-issue-list li.is-warning {
+  background: rgba(212, 142, 51, 0.09);
+  color: #9c6820;
+}
+
+.canvas-layout-inspector-issue-list li.is-info {
+  background: rgba(74, 107, 93, 0.08);
+  color: #2d4a3e;
+}
+
+.layout-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.layout-badge.is-danger {
+  background: #e04b4b;
+  color: #ffffff;
+}
+
+.layout-badge.is-warning {
+  background: #d48e33;
+  color: #ffffff;
+}
+
+.layout-badge.is-info {
+  background: #4a6b5d;
+  color: #ffffff;
+}
+
+.canvas-layout-inspector-hud-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 4px;
+}
+
+.canvas-layout-inspector-tidy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  border: 0;
+  background: #242831;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(36, 40, 49, 0.2);
+  transition: transform var(--duration-fast, 180ms) var(--ease-spring-snappy, ease),
+              background-color var(--duration-fast, 180ms) ease,
+              box-shadow var(--duration-fast, 180ms) ease;
+}
+
+.canvas-layout-inspector-tidy-btn:hover {
+  background: #14171c;
+  transform: translateY(-1px) scale(1.02);
+  box-shadow: 0 8px 20px rgba(36, 40, 49, 0.28);
+}
+
+.canvas-layout-inspector-tidy-btn:active {
+  transform: translateY(0) scale(0.98);
+}
+
+/* ============================================================
+   HIGH-END UX FLUID MOTION & SPRING PHYSICS SYSTEM
+   ============================================================ */
+
+/* 1. Canvas Node Physics & Smooth Hover */
+.workflow-canvas .node-position {
+  transition: transform var(--duration-smooth, 380ms) var(--ease-spring-smooth, cubic-bezier(0.16, 1, 0.3, 1));
+  will-change: transform;
+}
+
+.workflow-canvas .node-position.is-dragging,
+.workflow-canvas .node-position.is-dragging > .canvas-node,
+.workflow-canvas .canvas-node.is-dragging {
+  transition: none !important;
+  will-change: transform;
+}
+
+.workflow-canvas .canvas-node,
+.workflow-canvas .free-node--prompt,
+.workflow-canvas .free-node--text,
+.workflow-canvas .free-node--image,
+.workflow-canvas .free-node--result,
+.workflow-canvas .generator-node {
+  transition: transform var(--duration-fast, 180ms) var(--ease-spring-snappy, cubic-bezier(0.25, 1, 0.5, 1)),
+              box-shadow var(--duration-fast, 180ms) var(--ease-spring-snappy, cubic-bezier(0.25, 1, 0.5, 1)),
+              border-color var(--duration-fast, 180ms) ease,
+              background-color var(--duration-fast, 180ms) ease;
+  will-change: transform, box-shadow;
+}
+
+.workflow-canvas .canvas-node:hover:not(.is-running):not(.is-generating) {
+  transform: translateY(-2px);
+}
+
+.workflow-canvas .canvas-node:active {
+  transform: translateY(0) scale(0.995);
+}
+
+/* Zero latency while user is dragging nodes */
+.workflow-canvas .node-position.is-dragging > .canvas-node,
+.workflow-canvas .node-position.is-dragging,
+.workflow-canvas .canvas-node.is-dragging {
+  transition: none !important;
+  will-change: left, top, transform;
+}
+
+/* Auto-layout spring transition when user clicks 整理 */
+.workflow-canvas .node-position.is-autolayout-transitioning,
+.workflow-canvas .canvas-node.is-autolayout-transitioning {
+  transition: left var(--duration-smooth, 400ms) var(--ease-spring-smooth, cubic-bezier(0.16, 1, 0.3, 1)),
+              top var(--duration-smooth, 400ms) var(--ease-spring-smooth, cubic-bezier(0.16, 1, 0.3, 1)),
+              transform var(--duration-smooth, 400ms) var(--ease-spring-smooth, cubic-bezier(0.16, 1, 0.3, 1)) !important;
+}
+
+/* 2. Magnetic Ports & Connection Touchpoints */
+.workflow-canvas .port-item,
+.workflow-canvas .port-dot,
+.workflow-canvas .canvas-port-handle,
+.workflow-canvas .canvas-node-port {
+  transition: transform var(--duration-fast, 180ms) var(--ease-spring-snappy, cubic-bezier(0.25, 1, 0.5, 1)),
+              box-shadow var(--duration-fast, 180ms) ease,
+              background-color var(--duration-fast, 180ms) ease;
+  position: relative;
+}
+
+.workflow-canvas .port-item:hover,
+.workflow-canvas .port-dot:hover,
+.workflow-canvas .canvas-port-handle:hover,
+.workflow-canvas .canvas-node-port:hover {
+  transform: scale(1.35);
+  box-shadow: 0 0 0 4px rgba(74, 107, 93, 0.25);
+  z-index: 10;
+}
+
+.workflow-canvas .port-item.is-connecting,
+.workflow-canvas .port-dot.is-connecting,
+.workflow-canvas .canvas-port-handle.is-connecting {
+  transform: scale(1.45);
+  animation: port-magnetic-pulse 1.4s infinite var(--ease-spring-smooth, ease);
+}
+
+@keyframes port-magnetic-pulse {
+  0% {
+    box-shadow: 0 0 0 2px rgba(74, 107, 93, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(74, 107, 93, 0.08);
+  }
+  100% {
+    box-shadow: 0 0 0 2px rgba(74, 107, 93, 0.4);
+  }
+}
+
+/* 3. Flow Line Data Waves & Transmission Glow */
+@keyframes canvas-edge-flow-dash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.workflow-canvas .canvas-edge.is-running path,
+.workflow-canvas .canvas-edge--running path,
+.workflow-canvas path.edge-flowing {
+  stroke-dasharray: 6 6;
+  animation: canvas-edge-flow-dash 1s linear infinite !important;
+  stroke: #4a6b5d !important;
+  filter: drop-shadow(0 0 6px rgba(74, 107, 93, 0.45));
+}
+
+.workflow-canvas .canvas-edge path {
+  transition: stroke var(--duration-fast, 180ms) ease,
+              stroke-width var(--duration-fast, 180ms) ease,
+              filter var(--duration-fast, 180ms) ease;
+}
+
+.workflow-canvas .canvas-edge:hover path {
+  stroke-width: 3px;
+  stroke: #4a6b5d;
+  filter: drop-shadow(0 2px 8px rgba(74, 107, 93, 0.3));
+}
+
+/* 4. AI Assistant Frosted Glass Drawer Fluid Motion */
+.workflow-canvas .ai-assistant-sidebar,
+.workflow-canvas .knowledge-panel {
+  transition: transform var(--duration-smooth, 380ms) var(--ease-spring-smooth, cubic-bezier(0.16, 1, 0.3, 1)),
+              opacity var(--duration-smooth, 380ms) var(--ease-spring-smooth, cubic-bezier(0.16, 1, 0.3, 1)),
+              backdrop-filter var(--duration-smooth, 380ms) ease,
+              -webkit-backdrop-filter var(--duration-smooth, 380ms) ease;
+  will-change: transform, opacity;
+}
+
+.workflow-canvas .ai-assistant-sidebar-toggle svg,
+.workflow-canvas .ai-assistant-toggle-btn svg,
+.workflow-canvas .sidebar-collapse-btn svg {
+  transition: transform var(--duration-normal, 280ms) var(--ease-spring-smooth, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.workflow-canvas .ai-assistant-sidebar.is-collapsed .ai-assistant-sidebar-toggle svg,
+.workflow-canvas .ai-assistant-sidebar.is-collapsed .ai-assistant-toggle-btn svg {
+  transform: rotate(180deg);
+}
+
+/* 5. Modal Sheet & Dialog Spring Motion */
+.workflow-canvas .system-announcement-modal,
+.workflow-canvas .canvas-dialog-content,
+.workflow-canvas .canvas-modal-card {
+  animation: canvas-modal-sheet-enter var(--duration-smooth, 340ms) var(--ease-spring-smooth, cubic-bezier(0.16, 1, 0.3, 1)) both;
+  will-change: transform, opacity;
+}
+
+@keyframes canvas-modal-sheet-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* 6. Toast Jelly Spring Float-in */
+.workflow-canvas .canvas-toast,
+.workflow-canvas .toast-item,
+.canvas-toast-container > div {
+  animation: canvas-toast-jelly-in var(--duration-smooth, 360ms) var(--ease-spring-bounce, cubic-bezier(0.34, 1.35, 0.64, 1)) both;
+  will-change: transform, opacity;
+}
+
+@keyframes canvas-toast-jelly-in {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* 7. Topbar & Toolbar Soft Glow & Spring Transitions */
+.workflow-canvas .canvas-topbar,
+.workflow-canvas .floating-glass-toolbar {
+  transition: transform var(--duration-normal, 260ms) var(--ease-spring-smooth, cubic-bezier(0.16, 1, 0.3, 1)),
+              box-shadow var(--duration-normal, 260ms) ease,
+              padding var(--duration-normal, 260ms) ease;
+}
+
+.workflow-canvas .canvas-tool-button {
+  transition: transform var(--duration-micro, 120ms) var(--ease-spring-snappy, cubic-bezier(0.25, 1, 0.5, 1)),
+              background-color var(--duration-micro, 120ms) ease,
+              box-shadow var(--duration-micro, 120ms) ease,
+              color var(--duration-micro, 120ms) ease;
+}
+
+.workflow-canvas .canvas-tool-button:hover {
+  transform: translateY(-1px);
+}
+
+.workflow-canvas .canvas-tool-button:active {
+  transform: translateY(0) scale(0.96);
+}
+
+/* ============================================================
+   MORANDI LIGHT FROSTED GLASS THEME UNIFICATION (NO BLACK BLOCKS)
+   ============================================================ */
+
+/* 1. Universal Light Morandi Frosted Glass for Nodes */
+#root .workflow-canvas .canvas-node,
+#root .workflow-canvas .free-node--prompt,
+#root .workflow-canvas .free-node--text,
+#root .workflow-canvas .generator-node,
+#root .workflow-canvas .free-node--result,
+#root .workflow-canvas .free-node--image,
+#root .workflow-canvas .free-node--video,
+#root .workflow-canvas.theme-dark .free-node--prompt,
+#root .workflow-canvas.theme-dark .canvas-node.free-node--prompt,
+#root .workflow-canvas.theme-dark .free-node--text,
+#root .workflow-canvas.theme-dark .canvas-node.free-node--text {
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 16px !important;
+  background: rgba(255, 255, 255, 0.88) !important;
+  backdrop-filter: blur(20px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
+  color: #18191b !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 10px 28px -4px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+}
+
+/* Prompt / Text preview stage & inner dock */
+#root .workflow-canvas .free-node--prompt .node-preview-stage,
+#root .workflow-canvas .free-node--text .node-preview-stage,
+#root .workflow-canvas .canvas-node.free-node--prompt .node-preview-stage,
+#root .workflow-canvas .canvas-node.free-node--text .node-preview-stage,
+#root .workflow-canvas.theme-dark .free-node--prompt .node-preview-stage,
+#root .workflow-canvas.theme-dark .canvas-node.free-node.free-node--prompt .node-preview-stage,
+#root .workflow-canvas.theme-dark .free-node--text .node-preview-stage,
+#root .workflow-canvas.theme-dark .canvas-node.free-node.free-node--text .node-preview-stage {
+  border: 1px solid rgba(0, 0, 0, 0.06) !important;
+  border-radius: 14px !important;
+  background: rgba(244, 246, 248, 0.85) !important;
+  color: #5e6673 !important;
+}
+
+#root .workflow-canvas .node-control-dock,
+#root .workflow-canvas .canvas-node > .node-control-dock,
+#root .workflow-canvas .canvas-node.generator-node > .node-control-dock,
+#root .workflow-canvas .canvas-node.free-node > .node-control-dock,
+#root .workflow-canvas .canvas-node.free-node--prompt > .node-control-dock,
+#root .workflow-canvas .canvas-node.free-node--text > .node-control-dock,
+#root .workflow-canvas .canvas-node:is(.is-selected, .selected) > .node-control-dock,
+#root .workflow-canvas.theme-dark .node-control-dock {
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 16px !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  backdrop-filter: blur(20px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
+  color: #18191b !important;
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+}
+
+#root .workflow-canvas .node-mention-input-shell,
+#root .workflow-canvas .node-prompt-field,
+#root .workflow-canvas .node-prompt-field--generator,
+#root .workflow-canvas .node-rich-prompt-field,
+#root .workflow-canvas .text-node-canvas-editor,
+#root .workflow-canvas .text-node-canvas-readonly,
+#root .workflow-canvas .free-node--prompt textarea,
+#root .workflow-canvas .free-node--text textarea {
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 12px !important;
+  background: #f8fafc !important;
+  color: #18191b !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.02) !important;
+}
+
+#root .workflow-canvas .node-prompt-field:focus,
+#root .workflow-canvas .node-prompt-field--generator:focus,
+#root .workflow-canvas .node-rich-prompt-field:focus,
+#root .workflow-canvas .text-node-canvas-editor:focus,
+#root .workflow-canvas .free-node--prompt textarea:focus,
+#root .workflow-canvas .free-node--text textarea:focus {
+  border-color: #242831 !important;
+  background: #ffffff !important;
+  color: #18191b !important;
+}
+
+#root .workflow-canvas .node-dock-expand,
+#root .workflow-canvas .node-prompt-focus-toggle {
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 8px !important;
+  background: #ffffff !important;
+  color: #5e6673 !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
+}
+
+#root .workflow-canvas .node-dock-expand:hover,
+#root .workflow-canvas .node-prompt-focus-toggle:hover {
+  background: #f1f3f5 !important;
+  color: #18191b !important;
+}
+
+#root .workflow-canvas .inline-text-toolbar,
+#root .workflow-canvas .generator-control-footer {
+  border-top: 1px solid rgba(0, 0, 0, 0.05) !important;
+  background: transparent !important;
+  color: #18191b !important;
+}
+
+#root .workflow-canvas .inline-text-mode,
+#root .workflow-canvas .generator-select-shell,
+#root .workflow-canvas .generator-model-trigger,
+#root .workflow-canvas .inline-text-model-picker {
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 9999px !important;
+  background: #ffffff !important;
+  color: #18191b !important;
+}
+
+/* 2. Collapsed AI Assistant Pill & Run Queue Capsule */
+#root .workflow-canvas .ai-assistant-sidebar.is-collapsed {
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 18px !important;
+  background: rgba(255, 255, 255, 0.88) !important;
+  backdrop-filter: blur(24px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(160%) !important;
+  box-shadow: 0 10px 30px -4px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+  color: #18191b !important;
+}
+
+#root .workflow-canvas .ai-assistant-sidebar.is-collapsed .ai-assistant-header strong {
+  color: #18191b !important;
+}
+
+#root .workflow-canvas .ai-assistant-sidebar.is-collapsed .ai-assistant-header span,
+#root .workflow-canvas .ai-assistant-sidebar.is-collapsed .ai-assistant-header .eyebrow {
+  color: #5e6673 !important;
+}
+
+#root .workflow-canvas .canvas-run-queue-trigger,
+#root .workflow-canvas .canvas-assistant-queue-dock {
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 16px !important;
+  background: rgba(255, 255, 255, 0.88) !important;
+  backdrop-filter: blur(24px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(160%) !important;
+  color: #18191b !important;
+  box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+}
+
+#root .workflow-canvas .canvas-run-queue-trigger__icon {
+  background: rgba(74, 107, 93, 0.12) !important;
+  color: #4a6b5d !important;
+  border: 1px solid rgba(74, 107, 93, 0.18) !important;
+}
+
+#root .workflow-canvas .canvas-run-queue-trigger strong,
+#root .workflow-canvas .canvas-run-queue-trigger span {
+  color: #18191b !important;
+}
+
+/* 3. Expanded AI Assistant & Codex Sidecar Sidebar in Light Morandi Liquid Glass */
+#root .workflow-canvas .ai-assistant-sidebar:not(.is-collapsed),
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed),
+#root .workflow-canvas.theme-dark .ai-assistant-sidebar:not(.is-collapsed),
+#root .workflow-canvas.theme-dark .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) {
+  border-left: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 20px 0 0 20px !important;
+  background: rgba(255, 255, 255, 0.9) !important;
+  backdrop-filter: blur(28px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(160%) !important;
+  box-shadow: -10px 0 40px rgba(0, 0, 0, 0.08) !important;
+  color: #18191b !important;
+}
+
+#root .workflow-canvas .ai-assistant-sidebar:not(.is-collapsed) .ai-assistant-header,
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .ai-assistant-header {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06) !important;
+  color: #18191b !important;
+}
+
+#root .workflow-canvas .ai-assistant-sidebar:not(.is-collapsed) .ai-assistant-header strong,
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .ai-assistant-header strong {
+  color: #18191b !important;
+}
+
+#root .workflow-canvas .codex-sidecar-panel,
+#root .workflow-canvas .ai-assistant-messages,
+#root .workflow-canvas .codex-chat-thread,
+#root .workflow-canvas .codex-scroll-area {
+  background: transparent !important;
+  color: #18191b !important;
+}
+
+#root .workflow-canvas .codex-sidecar-status,
+#root .workflow-canvas .codex-sidecar-controls,
+#root .workflow-canvas .codex-composer-container,
+#root .workflow-canvas .ai-assistant-composer {
+  border: 1px solid rgba(0, 0, 0, 0.06) !important;
+  border-radius: 14px !important;
+  background: rgba(248, 250, 252, 0.9) !important;
+  color: #18191b !important;
+}
+
+#root .workflow-canvas .codex-composer-textarea,
+#root .workflow-canvas .ai-assistant-composer textarea {
+  background: #ffffff !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  color: #18191b !important;
+  border-radius: 10px !important;
+}
+
+#root .workflow-canvas .codex-quick-actions button,
+#root .workflow-canvas .codex-reasoning-row button,
+#root .workflow-canvas .codex-skill-row button {
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 9999px !important;
+  background: #ffffff !important;
+  color: #374151 !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
+}
+
+#root .workflow-canvas .codex-quick-actions button:hover,
+#root .workflow-canvas .codex-reasoning-row button:hover,
+#root .workflow-canvas .codex-skill-row button:hover {
+  background: #f1f3f5 !important;
+  border-color: rgba(74, 107, 93, 0.3) !important;
+  color: #18191b !important;
+}
+
+/* 4. Standard AI Assistant Actions & Composer Polish */
+#root .workflow-canvas .ai-assistant-actions {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+  margin-top: 8px !important;
+}
+
+#root .workflow-canvas .ai-assistant-actions .glass-button,
+#root .workflow-canvas .ai-assistant-toolbar .glass-button {
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 10px !important;
+  background: #ffffff !important;
+  color: #374151 !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  padding: 6px 10px !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
+  transition: all 140ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+#root .workflow-canvas .ai-assistant-actions .glass-button:hover:not(:disabled),
+#root .workflow-canvas .ai-assistant-toolbar .glass-button:hover:not(:disabled) {
+  background: #f8fafc !important;
+  border-color: rgba(74, 107, 93, 0.3) !important;
+  color: #18191b !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.06) !important;
+}
+
+#root .workflow-canvas .ai-assistant-actions .glass-button:active:not(:disabled),
+#root .workflow-canvas .ai-assistant-toolbar .glass-button:active:not(:disabled) {
+  transform: scale(0.96) !important;
+}
+
+#root .workflow-canvas .ai-assistant-messages {
+  padding: 10px 4px !important;
+  gap: 12px !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer {
+  margin: 8px 14px 14px 14px !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 16px !important;
+  background: #ffffff !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04) !important;
+  padding: 10px 12px !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  margin-top: 8px !important;
+}
+
+#root .workflow-canvas .ai-assistant-drop-hint {
+  font-size: 11px !important;
+  color: #8d9b92 !important;
+  margin-top: 8px !important;
+  padding-top: 6px !important;
+  border-top: 1px solid rgba(0, 0, 0, 0.04) !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer textarea {
+  border: 0 !important;
+  background: transparent !important;
+  color: #18191b !important;
+  font-size: 13.5px !important;
+  line-height: 1.5 !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer textarea::placeholder {
+  color: #9ca3af !important;
+}
+
+/* ==========================================================================
+   5. NODE TITLE DEDUPLICATION & VISUAL POLISH
+   ========================================================================== */
+#root .workflow-canvas .node-title-badge .node-title-text,
+.workflow-canvas .node-title-badge .node-title-text {
+  display: none !important;
+}
+
+#root .workflow-canvas .node-title-badge .node-title-input {
+  color: #18191b !important;
+  font-weight: 650 !important;
+  font-size: 13px !important;
+}
+
+/* Result node placeholder stage redesign */
+#root .workflow-canvas .canvas-node .node-preview-stage:is(.node-preview-stage--empty, .node-preview-stage--image, .node-preview-stage--generator),
+#root .workflow-canvas .canvas-node .free-image-placeholder,
+#root .workflow-canvas .canvas-node .result-image-preview {
+  background: rgba(248, 250, 252, 0.75) !important;
+  border: 1px dashed rgba(0, 0, 0, 0.12) !important;
+  border-radius: 14px !important;
+  color: #6b7280 !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+}
+
+#root .workflow-canvas .canvas-node .free-image-placeholder svg,
+#root .workflow-canvas .canvas-node .node-preview-stage svg {
+  color: #9ca3af !important;
+}
+
+/* ==========================================================================
+   6. CODEX SIDECAR HIGH-CONTRAST TYPOGRAPHY & UNIFIED COLOR PALETTE
+   ========================================================================== */
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-header-title-row strong,
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-header-title-row span {
+  color: #18191b !important;
+  font-weight: 700 !important;
+}
+
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-header-status-chip {
+  background: rgba(74, 107, 93, 0.12) !important;
+  border: 1px solid rgba(74, 107, 93, 0.28) !important;
+  color: #2d4a3e !important;
+  font-weight: 650 !important;
+  font-size: 11.5px !important;
+}
+
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-header-status-chip i {
+  background: #4a6b5d !important;
+}
+
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-header-status-chip b {
+  color: #2d4a3e !important;
+  font-weight: 650 !important;
+}
+
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-skill-status-strip__label,
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-skill-row > span {
+  color: #4b5563 !important;
+  font-weight: 600 !important;
+  font-size: 12px !important;
+}
+
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-skill-trigger {
+  background: #ffffff !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
+}
+
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-skill-trigger__copy strong {
+  color: #18191b !important;
+  font-weight: 650 !important;
+}
+
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-skill-trigger__copy small {
+  color: #6b7280 !important;
+}
+
+/* Segmented display tabs: 简洁 / 过程 / 调试 */
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-trace-mode-strip {
+  background: rgba(0, 0, 0, 0.04) !important;
+  border: 1px solid rgba(0, 0, 0, 0.04) !important;
+  border-radius: 10px !important;
+  padding: 3px !important;
+}
+
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-trace-mode-strip > span {
+  color: #4b5563 !important;
+  font-weight: 600 !important;
+  font-size: 11.5px !important;
+  padding-left: 6px !important;
+}
+
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-trace-mode-strip button {
+  color: #6b7280 !important;
+  font-weight: 500 !important;
+  font-size: 12px !important;
+  border: 0 !important;
+  background: transparent !important;
+  border-radius: 8px !important;
+  padding: 4px 10px !important;
+  transition: all 140ms ease !important;
+}
+
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-trace-mode-strip button:hover {
+  color: #18191b !important;
+  background: rgba(255, 255, 255, 0.6) !important;
+}
+
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-trace-mode-strip button.is-selected {
+  background: #ffffff !important;
+  color: #18191b !important;
+  font-weight: 650 !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* Empty placeholder */
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-empty-state {
+  color: #4b5563 !important;
+  font-size: 13.5px !important;
+  font-weight: 550 !important;
+}
+
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-empty-state svg {
+  color: #6b7280 !important;
+}
+
+/* Bottom composer pill bar */
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-composer-image-rail {
+  background: rgba(248, 250, 252, 0.8) !important;
+  border: 1px solid rgba(0, 0, 0, 0.06) !important;
+  border-radius: 12px !important;
+  padding: 5px 8px !important;
+  gap: 6px !important;
+}
+
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-composer-image-rail__mode button,
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-composer-size-segment button,
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-composer-select-shell,
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-aspect-select-trigger {
+  background: #ffffff !important;
+  border: 1px solid rgba(0, 0, 0, 0.09) !important;
+  border-radius: 9999px !important;
+  color: #4b5563 !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important;
+  transition: all 140ms ease !important;
+}
+
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-composer-image-rail__mode button:hover,
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-composer-size-segment button:hover,
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-composer-select-shell:hover,
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-aspect-select-trigger:hover {
+  border-color: rgba(74, 107, 93, 0.3) !important;
+  color: #18191b !important;
+  transform: translateY(-1px) !important;
+}
+
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-composer-image-rail__mode button.is-selected {
+  background: rgba(74, 107, 93, 0.12) !important;
+  border-color: rgba(74, 107, 93, 0.35) !important;
+  color: #2d4a3e !important;
+  font-weight: 650 !important;
+}
+
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-composer-size-segment button.is-selected {
+  background: rgba(36, 40, 49, 0.08) !important;
+  border-color: rgba(36, 40, 49, 0.25) !important;
+  color: #18191b !important;
+  font-weight: 650 !important;
+}
+
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-composer-select-shell--resolution {
+  background: #ffffff !important;
+  border: 1px solid rgba(0, 0, 0, 0.09) !important;
+  color: #4b5563 !important;
+}
+
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-context-strip {
+  color: #4b5563 !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+}
+
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-send-button {
+  background: linear-gradient(135deg, #4a6b5d, #385448) !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+  box-shadow: 0 3px 10px rgba(74, 107, 93, 0.25) !important;
+}
+
+/* ==========================================================================
+   7. AGENT ENGINE POPOVER MENU POLISH
+   ========================================================================== */
+#root .workflow-canvas .agent-engine-menu {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border: 1px solid rgba(0, 0, 0, 0.09) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+  backdrop-filter: blur(28px) !important;
+  -webkit-backdrop-filter: blur(28px) !important;
+  color: #18191b !important;
+}
+
+#root .workflow-canvas .agent-engine-menu .eyebrow {
+  color: #5e6673 !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+}
+
+#root .workflow-canvas .agent-engine-menu strong {
+  color: #18191b !important;
+}
+
+#root .workflow-canvas .agent-engine-segmented {
+  background: rgba(0, 0, 0, 0.04) !important;
+  border: 1px solid rgba(0, 0, 0, 0.04) !important;
+  border-radius: 12px !important;
+  padding: 3px !important;
+}
+
+#root .workflow-canvas .agent-engine-segmented button {
+  background: transparent !important;
+  color: #4b5563 !important;
+  border-radius: 9px !important;
+  border: 0 !important;
+  font-weight: 500 !important;
+}
+
+#root .workflow-canvas .agent-engine-segmented button.is-selected {
+  background: #ffffff !important;
+  color: #18191b !important;
+  font-weight: 650 !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* ==========================================================================
+   8. TOPBAR STACKING & CLICKABILITY
+   ========================================================================== */
+#root .workflow-canvas .canvas-topbar-center {
+  position: absolute !important;
+  left: 50% !important;
+  top: 14px !important;
+  transform: translateX(-50%) !important;
+  z-index: 50 !important;
+  pointer-events: auto !important;
+}
+
+#root .workflow-canvas .canvas-brand {
+  position: absolute !important;
+  left: 16px !important;
+  top: 14px !important;
+  z-index: 20 !important;
+}
+
+#root .workflow-canvas .canvas-topbar-actions {
+  position: absolute !important;
+  right: 16px !important;
+  top: 14px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  z-index: 60 !important;
+  pointer-events: auto !important;
+}
+
+#root .workflow-canvas .agent-engine-control {
+  position: relative !important;
+  top: auto !important;
+  right: auto !important;
+  left: auto !important;
+  z-index: auto !important;
+}
+
+/* ==========================================================================
+   9. FLOW CONNECTION EDGES & MAGNETIC PORTS
+   ========================================================================== */
+#root .workflow-canvas .connection-path,
+#root .workflow-canvas .canvas-edge {
+  stroke: rgba(74, 107, 93, 0.42) !important;
+  stroke-width: 2.2 !important;
+  transition: stroke 0.2s ease, filter 0.2s ease !important;
+}
+
+#root .workflow-canvas .connection-path.is-selected,
+#root .workflow-canvas .connection-path.active,
+#root .workflow-canvas .connection-path.is-running,
+#root .workflow-canvas .canvas-edge--draft {
+  stroke: #4a6b5d !important;
+  filter: drop-shadow(0 2px 6px rgba(74, 107, 93, 0.32)) !important;
+}
+
+#root .workflow-canvas .connection-handle {
+  width: 24px !important;
+  height: 24px !important;
+  border-radius: 50% !important;
+  border: 2px solid #4a6b5d !important;
+  color: #4a6b5d !important;
+  background: #ffffff !important;
+  box-shadow: 0 3px 8px rgba(74, 107, 93, 0.2) !important;
+  display: grid !important;
+  place-items: center !important;
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease !important;
+  cursor: crosshair !important;
+}
+
+#root .workflow-canvas .connection-handle:hover {
+  transform: scale(1.22) !important;
+  box-shadow: 0 0 0 4px rgba(74, 107, 93, 0.2), 0 4px 12px rgba(74, 107, 93, 0.3) !important;
+}
+
+#root .workflow-canvas .connection-handle--left {
+  left: -12px !important;
+}
+
+#root .workflow-canvas .connection-handle--right {
+  right: -12px !important;
+}
+
+/* ==========================================================================
+   10. FIGMA-STYLE NODE HEADERS & SELECTION STATES
+   ========================================================================== */
+
+/* 1. Global Node Card Shell: Integrated header, clean uniform radius */
+#root .workflow-canvas .canvas-node,
+.workflow-canvas .canvas-node {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  border-radius: 18px !important;
+  overflow: hidden !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 6px 20px -4px rgba(0, 0, 0, 0.06) !important;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.2s var(--morandi-spring) !important;
+}
+
+/* 2. Global Node Header: Embedded inside card top, no absolute floating */
+#root .workflow-canvas .canvas-node .free-node-title,
+.workflow-canvas .canvas-node .free-node-title,
+#root .workflow-canvas.workflow-canvas .canvas-node > .free-node-title {
+  position: relative !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  box-sizing: border-box !important;
+  margin: 0 !important;
+  padding: 6px 14px !important;
+  border-radius: 18px 18px 0 0 !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06) !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+  transform: none !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+}
+
+/* 3. Figma-Style Clean Selection State (No green glowing halos) */
+#root .workflow-canvas .canvas-node:is(.is-selected, .selected),
+.workflow-canvas .canvas-node:is(.is-selected, .selected) {
+  border-color: #4a6b5d !important;
+  box-shadow: 0 0 0 1.5px #4a6b5d, 0 8px 24px -4px rgba(74, 107, 93, 0.12) !important;
+  outline: none !important;
+}
+
+/* Eliminate glowing pseudo-elements on selection */
+#root .workflow-canvas .canvas-node:is(.is-selected, .selected)::before,
+#root .workflow-canvas .canvas-node:is(.is-selected, .selected)::after,
+.workflow-canvas .canvas-node:is(.is-selected, .selected)::before,
+.workflow-canvas .canvas-node:is(.is-selected, .selected)::after,
+#root .workflow-canvas .node-position.is-selected::before,
+#root .workflow-canvas .node-position.is-selected::after {
+  display: none !important;
+  content: none !important;
+  box-shadow: none !important;
+}
+
+/* 4. AI Assistant Floating Island Composer */
+#root .workflow-canvas .ai-assistant-composer {
+  margin: 10px 14px 14px 14px !important;
+  padding: 12px 14px !important;
+  border-radius: 18px !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  background: #ffffff !important;
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.02) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer textarea,
+#root .workflow-canvas .ai-assistant-composer-input {
+  border: 0 !important;
+  background: transparent !important;
+  color: #18191b !important;
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+  padding: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  resize: none !important;
+  min-height: 44px !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+#root .workflow-canvas .ai-assistant-drop-hint {
+  font-size: 11px !important;
+  color: #9ca3af !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  padding-top: 6px !important;
+  border-top: 1px solid rgba(0, 0, 0, 0.04) !important;
+  line-height: 1.3 !important;
+  margin: 0 !important;
+}
+
+
+

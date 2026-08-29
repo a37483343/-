@@ -1,14 +1,14 @@
 .canvas-node-pie-menu {
-  --pie-surface: rgba(18, 20, 22, 0.96);
-  --pie-surface-raised: rgba(30, 33, 36, 0.98);
-  --pie-surface-soft: rgba(255, 255, 255, 0.055);
-  --pie-border: rgba(255, 255, 255, 0.11);
-  --pie-border-strong: rgba(255, 255, 255, 0.18);
-  --pie-text: rgba(248, 250, 249, 0.96);
-  --pie-muted: rgba(218, 224, 221, 0.58);
-  --pie-accent: #73e0bd;
-  --pie-accent-strong: #92eccd;
-  --pie-accent-soft: rgba(115, 224, 189, 0.16);
+  --pie-surface: rgba(255, 255, 255, 0.92);
+  --pie-surface-raised: #ffffff;
+  --pie-surface-soft: rgba(0, 0, 0, 0.04);
+  --pie-border: rgba(0, 0, 0, 0.08);
+  --pie-border-strong: rgba(0, 0, 0, 0.16);
+  --pie-text: #18191b;
+  --pie-muted: #5e6673;
+  --pie-accent: #4a6b5d;
+  --pie-accent-strong: #242831;
+  --pie-accent-soft: rgba(74, 107, 93, 0.1);
   position: fixed;
   z-index: 160;
   left: var(--pie-x);
@@ -36,15 +36,16 @@
   width: 380px;
   height: 380px;
   overflow: visible;
-  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.32));
+  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.08));
   animation: canvas-node-pie-enter 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 .canvas-node-pie-menu__ring-backdrop {
-  fill: rgba(8, 10, 11, 0.72);
+  fill: rgba(245, 246, 248, 0.85);
   stroke: var(--pie-border);
   stroke-width: 1;
 }
+
 
 .canvas-node-pie-menu__sector {
   fill: var(--pie-surface);

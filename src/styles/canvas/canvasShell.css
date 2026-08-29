@@ -1,117 +1,72 @@
 /* Extracted from canvasMiro.css lines 1-1665. Keep import order stable. */
-/* Final Miro-inspired canvas layer. Keep this imported after the legacy canvas styles. */
-.workflow-canvas.canvas-root {
-  --miro-board: #f8faf7;
-  --miro-board-2: #ffffff;
-  --miro-ink: #1b1f24;
-  --miro-muted: #66727f;
-  --miro-soft: #f1f4f7;
-  --miro-surface: rgba(255, 255, 255, 0.92);
+/* Final canvas layer */
+.workflow-canvas.canvas-root,
+.workflow-canvas.canvas-root.theme-dark {
+  --miro-board: #f5f6f8;
+  --miro-board-2: #f5f6f8;
+  --miro-ink: #18191b;
+  --miro-muted: #5e6673;
+  --miro-soft: #eef1f5;
+  --miro-surface: rgba(255, 255, 255, 0.85);
   --miro-surface-strong: #ffffff;
-  --miro-border: rgba(25, 31, 38, 0.13);
-  --miro-border-strong: rgba(25, 31, 38, 0.24);
-  --miro-primary: #111315;
-  --miro-blue: #2f6df6;
-  --miro-blue-soft: rgba(47, 109, 246, 0.14);
-  --miro-green: #21a67a;
-  --miro-yellow: #f4b740;
-  --miro-red: #e65353;
-  --miro-shadow: 0 12px 32px rgba(31, 39, 50, 0.12);
-  --miro-shadow-strong: 0 18px 48px rgba(31, 39, 50, 0.18);
-  --miro-node-prompt: #fff6b8;
-  --miro-node-text: #fff0c6;
-  --miro-node-action: #f6fbff;
-  --miro-node-media: #f4f1ff;
-  --miro-node-agent: #effaf4;
-  --miro-empty-preview: rgba(255, 255, 255, 0.92);
-  --miro-empty-preview-gloss-start: rgba(255, 255, 255, 0.62);
-  --miro-empty-preview-gloss-end: rgba(255, 255, 255, 0.18);
-  --miro-control-h: 34px;
-  --canvas-radius-control: 16px;
-  --canvas-radius-inner: 16px;
+  --miro-border: rgba(0, 0, 0, 0.08);
+  --miro-border-strong: rgba(0, 0, 0, 0.16);
+  --miro-primary: #242831;
+  --miro-blue: #4f6785;
+  --miro-blue-soft: rgba(79, 103, 133, 0.12);
+  --miro-green: #4a6b5d;
+  --miro-yellow: #9c7738;
+  --miro-red: #9e5854;
+  --miro-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 8px 24px -4px rgba(0, 0, 0, 0.05);
+  --miro-shadow-strong: 0 2px 6px rgba(0, 0, 0, 0.03), 0 16px 36px -6px rgba(0, 0, 0, 0.1);
+  --miro-node-prompt: #fdfbf7;
+  --miro-node-text: #faf9f5;
+  --miro-node-action: #f8fafc;
+  --miro-node-media: #f9fbf9;
+  --miro-node-agent: #faf8fc;
+  --miro-empty-preview: #ffffff;
+  --miro-empty-preview-gloss-start: rgba(255, 255, 255, 0.95);
+  --miro-empty-preview-gloss-end: rgba(255, 255, 255, 0.5);
+  --miro-control-h: 36px;
+  --canvas-radius-control: 12px;
+  --canvas-radius-inner: 12px;
   --canvas-radius-node: 16px;
   --canvas-radius-panel: 16px;
   --canvas-radius-dialog: 16px;
-  --canvas-radius-pill: 16px;
+  --canvas-radius-pill: 9999px;
   --canvas-minimap-node-size: 12px;
-  --canvas-minimap-node-radius: 16px;
+  --canvas-minimap-node-radius: 6px;
   --canvas-ui-system-version: phase-8-ui-v1;
   --canvas-ui-control-height: var(--miro-control-h);
-  --canvas-ui-control-radius: 16px;
+  --canvas-ui-control-radius: 12px;
   --canvas-ui-panel-radius: 16px;
   --canvas-ui-node-radius: 16px;
   --canvas-ui-border: var(--miro-border);
   --canvas-ui-border-strong: var(--miro-border-strong);
-  --canvas-ui-focus-ring: 0 0 0 3px rgba(47, 109, 246, 0.24);
-  --canvas-ui-selected-ring: 0 0 0 2px var(--miro-blue), var(--miro-shadow-strong);
-  --canvas-ui-accent: var(--miro-blue);
+  --canvas-ui-focus-ring: 0 0 0 3px rgba(36, 40, 49, 0.12);
+  --canvas-ui-selected-ring: 0 0 0 2px #242831, var(--miro-shadow-strong);
+  --canvas-ui-accent: #242831;
   --canvas-ui-danger: var(--miro-red);
   --canvas-ui-muted: var(--miro-muted);
-  background: linear-gradient(180deg, var(--miro-board-2), var(--miro-board)) !important;
+  background: #f5f6f8 !important;
   background-size: auto !important;
   color: var(--miro-ink) !important;
 }
 
-.workflow-canvas.canvas-root.theme-dark {
-  --miro-board: #000000;
-  --miro-board-2: #000000;
-  --miro-ink: #f2f5f3;
-  --miro-muted: #a6b0b5;
-  --miro-soft: #252a2e;
-  --miro-surface: rgba(33, 36, 39, 0.92);
-  --miro-surface-strong: #262b2e;
-  --miro-border: rgba(235, 242, 239, 0.13);
-  --miro-border-strong: rgba(235, 242, 239, 0.23);
-  --miro-primary: #f6f7f2;
-  --miro-blue: #6ea0ff;
-  --miro-blue-soft: rgba(110, 160, 255, 0.16);
-  --miro-green: #62c9a0;
-  --miro-yellow: #e6b650;
-  --miro-red: #ff7a73;
-  --miro-shadow: 0 14px 38px rgba(0, 0, 0, 0.34);
-  --miro-shadow-strong: 0 22px 56px rgba(0, 0, 0, 0.46);
-  --miro-node-prompt: #4a4322;
-  --miro-node-text: #473b25;
-  --miro-node-action: #232b32;
-  --miro-node-media: #2d2938;
-  --miro-node-agent: #24332b;
-  --miro-empty-preview: rgba(40, 42, 41, 0.92);
-  --miro-empty-preview-gloss-start: rgba(255, 255, 255, 0.055);
-  --miro-empty-preview-gloss-end: rgba(255, 255, 255, 0.014);
-  --canvas-ui-focus-ring: 0 0 0 3px rgba(110, 160, 255, 0.28);
-  background: linear-gradient(180deg, var(--miro-board-2), var(--miro-board)) !important;
-  background-size: auto !important;
-}
-
-.workflow-canvas.theme-dark .canvas-grid {
+.workflow-canvas.theme-dark .canvas-grid,
+.workflow-canvas .canvas-grid {
   display: block !important;
   background-image:
-    radial-gradient(circle, rgba(255, 255, 255, 0.09) 1px, transparent 1.5px),
-    linear-gradient(rgba(255, 255, 255, 0.036) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.036) 1px, transparent 1px) !important;
+    radial-gradient(circle, rgba(60, 68, 80, 0.18) 1.2px, transparent 1.3px) !important;
+  background-position: var(--grid-x, 0) var(--grid-y, 0) !important;
+  background-size: var(--grid-size, 28px) var(--grid-size, 28px) !important;
+  opacity: 1 !important;
 }
 
 .canvas-stage,
 .canvas-stage .workflow-canvas,
 .canvas-stage .free-canvas {
-  background-color: var(--miro-board) !important;
-}
-
-.workflow-canvas .canvas-grid {
-  display: block !important;
-  background-image:
-    radial-gradient(circle, rgba(112, 137, 154, 0.16) 1px, transparent 1.8px),
-    linear-gradient(rgba(112, 137, 154, 0.048) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(112, 137, 154, 0.048) 1px, transparent 1px) !important;
-  background-position:
-    var(--grid-x, 0) var(--grid-y, 0),
-    var(--grid-x, 0) var(--grid-y, 0),
-    var(--grid-x, 0) var(--grid-y, 0) !important;
-  background-size:
-    var(--grid-size, 32px) var(--grid-size, 32px),
-    calc(var(--grid-size, 32px) * 6) calc(var(--grid-size, 32px) * 6),
-    calc(var(--grid-size, 32px) * 6) calc(var(--grid-size, 32px) * 6) !important;
-  opacity: 0.36 !important;
+  background-color: #f5f6f8 !important;
 }
 
 .workflow-canvas .canvas-world,
@@ -125,14 +80,13 @@
   will-change: transform !important;
 }
 
-.workflow-canvas.pan-mode-space-left.is-space-pan-ready,
-.workflow-canvas.pan-mode-space-left.is-space-pan-ready .canvas-world {
-  cursor: grab !important;
-}
-
 .workflow-canvas.pan-mode-space-left.is-space-pan-ready.is-panning,
 .workflow-canvas.pan-mode-space-left.is-space-pan-ready.is-panning .canvas-world {
   cursor: grabbing !important;
+}
+
+.workflow-canvas .node-position:not(.is-dragging) {
+  transition: transform 120ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .workflow-canvas .node-position.is-dragging {
@@ -196,6 +150,7 @@
   box-shadow: none !important;
   font-weight: 700 !important;
   letter-spacing: 0 !important;
+  transition: border-color 140ms ease, background 140ms ease, transform 140ms ease, box-shadow 140ms ease;
 }
 
 .workflow-canvas .glass-button:hover,
@@ -239,4 +194,3 @@
   background: var(--miro-blue-soft) !important;
   color: var(--miro-blue) !important;
 }
-

@@ -443,7 +443,6 @@ export function ProjectCanvasWorkspace({
         <button type="button" onClick={onBackToProjects}><FolderKanban size={18} /><span>项目</span></button>
         <button className="is-active" type="button"><Workflow size={18} /><span>无限画布</span><em>核心</em></button>
         <p>创作工具</p>
-        <button type="button" onClick={onOpenImageStudio}><Sparkles size={18} /><span>图片生成</span></button>
         <button type="button" onClick={onOpenVideoStudio}><Clapperboard size={18} /><span>视频制作</span></button>
         <button type="button" onClick={onOpenAssetLibrary}><Images size={18} /><span>资产库</span></button>
         <div className="project-canvas-workspace-sidebar-footer">

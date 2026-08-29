@@ -5,9 +5,9 @@
   inset: 0;
   border: 0;
   padding: 0;
-  background: rgba(2, 5, 4, 0.58);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
+  background: rgba(245, 246, 248, 0.6);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   cursor: default;
 }
 
@@ -23,18 +23,18 @@
   max-height: none !important;
   display: flex !important;
   flex-direction: column;
-  border: 1px solid rgba(219, 255, 229, 0.12);
+  border: 1px solid rgba(0, 0, 0, 0.08);
   border-right: 0;
   border-bottom: 0;
   border-radius: 16px 0 0;
   padding: 0 !important;
-  background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.035), transparent 32%),
-    rgba(10, 15, 13, 0.98) !important;
-  box-shadow: -28px 0 80px rgba(0, 0, 0, 0.38), inset 0 1px rgba(255, 255, 255, 0.04) !important;
+  background: rgba(255, 255, 255, 0.95) !important;
+  box-shadow: -28px 0 80px rgba(0, 0, 0, 0.08) !important;
+  color: #18191b !important;
   overflow: hidden;
   isolation: isolate;
 }
+
 
 .workflow-canvas .canvas-inspector--video .canvas-inspector-header {
   flex: 0 0 auto;

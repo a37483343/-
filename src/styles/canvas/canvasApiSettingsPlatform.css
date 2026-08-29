@@ -4,7 +4,7 @@
 }
 
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-section .api-provider-sidebar__title small {
-  color: rgba(184, 195, 188, 0.66);
+  color: #5e6673;
   font-size: 9.5px;
   font-weight: 760;
 }
@@ -15,16 +15,16 @@
   align-items: center;
   gap: 6px;
   min-height: 44px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 16px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 8px;
   padding: 0 6px 0 10px;
-  color: rgba(190, 201, 194, 0.62);
-  background: #0e1011;
+  color: #5e6673;
+  background: #ffffff;
 }
 
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-search:focus-within {
-  border-color: rgba(215, 255, 91, 0.62);
-  box-shadow: 0 0 0 3px rgba(215, 255, 91, 0.09);
+  border-color: rgba(36, 40, 49, 0.35);
+  box-shadow: 0 0 0 3px rgba(36, 40, 49, 0.08);
 }
 
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-search input {
@@ -32,7 +32,7 @@
   min-width: 0;
   border: 0;
   padding: 0;
-  color: #f4f7f5;
+  color: #18191b;
   background: transparent;
   font: inherit;
   font-size: 11px;
@@ -4113,3 +4113,262 @@
 :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail .provider-model-discovery__row.is-active .provider-model-discovery__row-text strong {
   color: color-mix(in srgb, var(--api-detail-accent) 70%, #ffffff) !important;
 }
+
+/* ==========================================================================
+   API SETTINGS PLATFORM - PURE LIGHT MORANDI & FROSTED GLASS OVERRIDES
+   ========================================================================== */
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-provider-sidebar {
+  background: #f8fafc !important;
+  border-right: 1px solid rgba(0, 0, 0, 0.08) !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-search {
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  background: #ffffff !important;
+  color: #5e6673 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-search input {
+  color: #18191b !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-group {
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  background: #ffffff !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-group__head {
+  color: #18191b !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-group__head strong {
+  color: #18191b !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-group__head small {
+  color: #5e6673 !important;
+  background: #f1f3f5 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-card {
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  background: #ffffff !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-card:hover {
+  border-color: rgba(36, 40, 49, 0.25) !important;
+  background: #f8fafc !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-card.is-active {
+  border-color: #242831 !important;
+  background: #f1f3f5 !important;
+  box-shadow: inset 3px 0 0 #242831 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-card .api-provider-card__mark {
+  border: 0 !important;
+  border-radius: 8px !important;
+  color: #ffffff !important;
+  background: #242831 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-card .api-provider-card__copy strong {
+  color: #18191b !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-sidebar-card .api-provider-card__copy > small {
+  color: #5e6673 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-workspace {
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  background: #ffffff !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-workspace__head {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+  background: #f8fafc !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-workspace__head h3 {
+  color: #18191b !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-workspace__head p {
+  color: #5e6673 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+  background: #ffffff !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__identity > span {
+  border-radius: 8px !important;
+  color: #ffffff !important;
+  background: #242831 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__identity > span.is-success {
+  color: #4a6b5d !important;
+  background: rgba(74, 107, 93, 0.12) !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__identity strong,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__value strong {
+  color: #18191b !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__identity small,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__value small {
+  color: #5e6673 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__url strong {
+  color: #18191b !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-connection__editor {
+  border-top: 1px solid rgba(0, 0, 0, 0.08) !important;
+  background: #f8fafc !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-form input,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-form select,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-current-model input,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-current-model select,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-key-row input {
+  border: 1px solid rgba(0, 0, 0, 0.12) !important;
+  background: #ffffff !important;
+  color: #18191b !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-form .base-url-input-shell {
+  border: 1px solid rgba(0, 0, 0, 0.12) !important;
+  background: #ffffff !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-key-row .icon-button {
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  background: #ffffff !important;
+  color: #5e6673 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-models {
+  background: #ffffff !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+  background: #ffffff !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row.is-active {
+  background: #f8fafc !important;
+  border-color: rgba(36, 40, 49, 0.2) !important;
+  box-shadow: inset 3px 0 0 #242831 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__label > span {
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  background: #f1f3f5 !important;
+  color: #18191b !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__label strong,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__model strong {
+  color: #18191b !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__label small,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__model small {
+  color: #5e6673 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__count {
+  color: #5e6673 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-capability-row__status {
+  color: #5e6673 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+  background: #f8fafc !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__head {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+  background: #f8fafc !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__head strong {
+  color: #18191b !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-detail__head small {
+  color: #5e6673 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-editor__current,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery.is-compact {
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  background: #ffffff !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .provider-model-discovery__list-summary.is-compact strong {
+  color: #18191b !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .provider-model-discovery__list-summary.is-compact span {
+  color: #5e6673 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery.is-compact .provider-model-discovery__row {
+  border-top: 1px solid rgba(0, 0, 0, 0.06) !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-model-card .provider-model-discovery.is-compact .provider-model-discovery__row-text strong {
+  color: #18191b !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .provider-model-discovery__row.is-active .provider-model-discovery__radio {
+  border-color: #242831 !important;
+  background: #242831 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-block {
+  background: #ffffff !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-block__head {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+  background: #f8fafc !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-block__head strong {
+  color: #18191b !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-verify-row .primary-button {
+  border: 0 !important;
+  color: #ffffff !important;
+  background: #242831 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-probe-button {
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  color: #18191b !important;
+  background: #ffffff !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-add-button {
+  border: 1px dashed rgba(0, 0, 0, 0.16) !important;
+  color: #18191b !important;
+  background: #ffffff !important;
+}
+

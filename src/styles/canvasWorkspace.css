@@ -56,12 +56,12 @@
   width: 78px;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid rgba(232, 255, 241, 0.1);
+  border-right: 1px solid rgba(0, 0, 0, 0.08);
   padding: 86px 7px 12px;
-  background: rgba(7, 12, 9, 0.9);
-  box-shadow: 12px 0 36px rgba(0, 0, 0, 0.18);
-  backdrop-filter: blur(20px) saturate(130%);
-  -webkit-backdrop-filter: blur(20px) saturate(130%);
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 4px 0 20px rgba(0, 0, 0, 0.03);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
   pointer-events: auto;
 }
 
@@ -80,20 +80,20 @@
   place-items: center;
   gap: 3px;
   border: 0;
-  border-radius: 16px;
+  border-radius: 12px;
   padding: 5px 4px;
-  color: rgba(190, 210, 198, 0.64);
+  color: #5e6673;
   background: transparent;
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0;
   cursor: pointer;
   transition: color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
 }
 
 .canvas-workspace-rail-button:hover {
-  color: rgba(239, 249, 242, 0.92);
-  background: rgba(255, 255, 255, 0.045);
+  color: #18191b;
+  background: rgba(0, 0, 0, 0.04);
 }
 
 .canvas-workspace-rail-button:focus-visible,
@@ -126,27 +126,27 @@
   height: 28px;
   display: grid;
   place-items: center;
-  border-radius: 16px;
-  color: rgba(197, 218, 204, 0.78);
+  border-radius: 8px;
+  color: #5e6673;
 }
 
 .canvas-workspace-rail-button.is-active .canvas-workspace-rail-icon {
-  color: var(--accent);
-  background: rgba(216, 255, 95, 0.07);
+  color: #18191b;
+  background: transparent;
 }
 
 .canvas-workspace-rail-button[data-testid="canvas-workspace-create-video"].is-active .canvas-workspace-rail-icon {
-  color: #8ee7ff;
-  background: rgba(92, 201, 235, 0.09);
+  color: #9e5854;
+  background: transparent;
 }
 
 .canvas-quick-create-popover kbd {
   margin-left: auto;
-  border: 1px solid rgba(232, 255, 241, 0.1);
-  border-radius: 16px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 6px;
   padding: 3px 6px;
-  color: rgba(199, 216, 205, 0.72);
-  background: rgba(255, 255, 255, 0.035);
+  color: #5e6673;
+  background: #f8fafc;
   font: 600 10px/1 "Segoe UI", sans-serif;
   white-space: nowrap;
 }
@@ -159,13 +159,16 @@
   width: 304px;
   display: grid;
   gap: 3px;
-  border: 1px solid rgba(232, 255, 241, 0.12);
-  border-radius: 16px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 14px;
   padding: 8px;
-  background: rgba(12, 19, 15, 0.96);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.045);
-  backdrop-filter: blur(22px) saturate(135%);
-  -webkit-backdrop-filter: blur(22px) saturate(135%);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.02),
+    0 16px 48px -8px rgba(0, 0, 0, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
   pointer-events: auto;
   animation: canvas-quick-create-in 180ms ease-out;
 }
@@ -184,26 +187,26 @@
 }
 
 .canvas-quick-create-popover header {
-  height: 35px;
+  height: 32px;
   display: flex;
   align-items: center;
   padding: 0 9px;
-  color: rgba(166, 187, 174, 0.68);
-  font-size: 10px;
-  font-weight: 800;
+  color: #5e6673;
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .canvas-quick-create-popover button {
   width: 100%;
-  min-height: 52px;
+  min-height: 48px;
   display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) auto;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   border: 0;
-  border-radius: 16px;
+  border-radius: 8px;
   padding: 7px 9px;
-  color: rgba(211, 225, 216, 0.82);
+  color: #18191b;
   background: transparent;
   text-align: left;
   cursor: pointer;
@@ -211,8 +214,8 @@
 
 .canvas-quick-create-popover button:hover,
 .canvas-quick-create-popover button:focus-visible {
-  color: #f3fff6;
-  background: rgba(216, 255, 95, 0.075);
+  color: #18191b;
+  background: rgba(0, 0, 0, 0.04);
 }
 
 .canvas-quick-create-popover button > svg {
@@ -485,7 +488,7 @@
 .workflow-canvas .canvas-brand-copy strong {
   grid-column: 1 !important;
   grid-row: 1 !important;
-  color: rgba(241, 251, 244, 0.96);
+  color: #18191b;
   font-size: 13px;
   font-weight: 750;
   line-height: 17px;
@@ -494,7 +497,7 @@
 .workflow-canvas .canvas-brand-copy small {
   grid-column: 1 !important;
   grid-row: 2 !important;
-  color: rgba(160, 182, 168, 0.68);
+  color: #5e6673;
   font-size: 10.5px;
   font-weight: 520;
   line-height: 15px;

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>潮丸 Flow AI 空间元画布与首页融合方案对比</title>
+  <style>
+    :root {
+      --bg: #f5f6f8;
+      --surface: #ffffff;
+      --border: rgba(0, 0, 0, 0.08);
+      --text: #18191b;
+      --muted: #4a5160;
+      --sage: #4a6b5d;
+      --charcoal: #242831;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans SC", sans-serif; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      padding: 40px 24px 80px;
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+    header {
+      margin-bottom: 40px;
+      text-align: center;
+    }
+    header h1 {
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      margin-bottom: 10px;
+    }
+    header p {
+      color: var(--muted);
+      font-size: 16px;
+    }
+    .cards-flow {
+      display: flex;
+      flex-direction: column;
+      gap: 48px;
+    }
+    .mockup-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      overflow: hidden;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.05);
+      transition: transform 160ms ease, box-shadow 160ms ease;
+    }
+    .mockup-card:hover {
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.09);
+    }
+    .card-header {
+      padding: 24px 32px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #fafbfc;
+      gap: 20px;
+    }
+    .card-badge {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--sage);
+      background: rgba(74, 107, 93, 0.1);
+      padding: 6px 14px;
+      border-radius: 9999px;
+      white-space: nowrap;
+    }
+    .card-title-group h2 {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .card-title-group p {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .img-container {
+      width: 100%;
+      background: #eef1f5;
+      padding: 16px;
+      display: flex;
+      justify-content: center;
+    }
+    .img-container img {
+      width: 100%;
+      height: auto;
+      border-radius: 12px;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.08);
+      border: 1px solid rgba(0,0,0,0.08);
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🪐 空间元画布与首页功能深度融合 3 套方案</h1>
+      <p>将「画布化项目站」与「Spotlight 智能命令栏、资产素材库、莫兰迪质感」有机结合</p>
+    </header>
+
+    <div class="cards-flow">
+      <!-- 方案 A -->
+      <div class="mockup-card">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2>方案 A：【双模态空间工作台 · 专业左侧栏 + 无限空间元画布 + ⌘K 命令栏】★ 推荐</h2>
+            <p>左侧配备专业创作工具导航（项目/元画布/生图/视频/素材库/API），右侧为无限点阵元画布。项目作为空间悬浮节点卡片，顶部悬浮 ⌘K 智能搜索命令栏，随时直达任意工程。</p>
+          </div>
+          <span class="card-badge">方案 A · 综合最强推荐</span>
+        </div>
+        <div class="img-container">
+          <img src="/spatial-previews/spatial_option_a_dual_mode.png" alt="方案 A：双模态空间工作台">
+        </div>
+      </div>
+
+      <!-- 方案 B -->
+      <div class="mockup-card">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2>方案 B：【沉浸式极简元画布台 · 顶部悬浮中控岛 + 底部模式切换坞】</h2>
+            <p>去除传统左侧边栏，将 100% 视口全部还给点阵元画布。顶部悬浮三颗磨砂玻璃中控岛（品牌信息、⌘K 命令搜索框、快速新建/导入按钮），底部设有悬浮模式切换坞（元画布/网格/生图/视频）。</p>
+          </div>
+          <span class="card-badge" style="color: #242831; background: rgba(36,40,49,0.1);">方案 B · 极致沉浸</span>
+        </div>
+        <div class="img-container">
+          <img src="/spatial-previews/spatial_option_b_immersive_hub.png" alt="方案 B：沉浸式极简元画布台">
+        </div>
+      </div>
+
+      <!-- 方案 C -->
+      <div class="mockup-card">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2>方案 C：【多维工程拓扑矩阵 · 母中枢节点辐射子画布与共享资产库】</h2>
+            <p>在空间元画布上，不仅有项目卡片，还有「本地中枢母节点」与「共享资产库集群节点」，通过动态贝塞尔连线形成多维工程拓扑网络，最能体现“节点画布”的纯粹血统。</p>
+          </div>
+          <span class="card-badge" style="color: #9c7738; background: rgba(156,119,56,0.1);">方案 C · 拓扑矩阵</span>
+        </div>
+        <div class="img-container">
+          <img src="/spatial-previews/spatial_option_c_nested_universe.png" alt="方案 C：多维工程拓扑矩阵">
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

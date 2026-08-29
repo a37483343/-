@@ -1,7 +1,8 @@
-/* Canvas runtime performance states: panning, interaction, raster-image and lightweight-node overrides. */
+/* Canvas runtime performance states: panning, interaction, raster-image and lightweight-node overrides. */
 .workflow-canvas.is-interacting .canvas-edge-layer,
 .workflow-canvas.is-interacting .canvas-node .free-image,
-.workflow-canvas.is-interacting .canvas-node .free-image-placeholder {
+.workflow-canvas.is-interacting .canvas-node .free-image-placeholder,
+.workflow-canvas.is-interacting .connection-handle {
   pointer-events: none !important;
 }
 
@@ -130,7 +131,6 @@
 .workflow-canvas.is-interacting .canvas-grid {
   display: none !important;
   animation: none !important;
-  transition: none !important;
 }
 
 /* The minimap can contain thousands of markers. Its viewport remains visible
@@ -227,6 +227,11 @@
   .reference-input-slot,
   .reference-input-slot__order
 ) {
+  pointer-events: none !important;
+}
+
+.workflow-canvas.is-panning .canvas-edge-layer {
+  contain: layout paint style;
   pointer-events: none !important;
 }
 

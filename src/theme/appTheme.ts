@@ -1,11 +1,11 @@
-export type AppThemeMode = 'dark';
+export type AppThemeMode = 'light' | 'dark';
 
 export const APP_THEME_STORAGE_KEY = 'dark-ai-canvas-theme-mode-v1';
 
-const DEFAULT_THEME_MODE: AppThemeMode = 'dark';
+const DEFAULT_THEME_MODE: AppThemeMode = 'light';
 
 export function normalizeAppThemeMode(value: unknown): AppThemeMode {
-  return 'dark';
+  return value === 'dark' ? 'dark' : 'light';
 }
 
 export function readAppThemeMode(): AppThemeMode {
@@ -19,22 +19,23 @@ export function readAppThemeMode(): AppThemeMode {
   }
 }
 
-export function applyAppThemeMode(_mode: AppThemeMode, targetDocument?: Document) {
+export function applyAppThemeMode(mode: AppThemeMode = 'light', targetDocument?: Document) {
   const documentRef = targetDocument ?? (typeof document === 'undefined' ? undefined : document);
   if (!documentRef) return;
 
   const elements = [documentRef.documentElement, documentRef.body].filter(Boolean);
   elements.forEach((element) => {
-    element.dataset.theme = 'dark';
-    element.dataset.canvasTheme = 'dark';
+    element.dataset.theme = mode;
+    element.dataset.canvasTheme = mode;
   });
-  documentRef.documentElement.style.colorScheme = 'dark';
+  documentRef.documentElement.style.colorScheme = mode;
 }
 
 export function bootstrapAppTheme() {
   applyAppThemeMode(DEFAULT_THEME_MODE);
   return DEFAULT_THEME_MODE;
 }
+
 
 export function syncAppThemeFromStorage() {
   applyAppThemeMode(DEFAULT_THEME_MODE);

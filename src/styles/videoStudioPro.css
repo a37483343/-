@@ -1,12 +1,12 @@
 .video-pro-shell {
-  --video-pro-bg: #050806;
-  --video-pro-surface: #101512;
-  --video-pro-surface-raised: #171d19;
-  --video-pro-border: rgba(232, 255, 241, 0.13);
-  --video-pro-border-strong: rgba(232, 255, 241, 0.2);
-  --video-pro-text: #f4fff6;
-  --video-pro-muted: rgba(230, 244, 235, 0.58);
-  --video-pro-accent: #d8ff4f;
+  --video-pro-bg: #f5f6f8;
+  --video-pro-surface: #ffffff;
+  --video-pro-surface-raised: #f8fafc;
+  --video-pro-border: rgba(0, 0, 0, 0.08);
+  --video-pro-border-strong: rgba(0, 0, 0, 0.16);
+  --video-pro-text: #18191b;
+  --video-pro-muted: #5e6673;
+  --video-pro-accent: #242831;
   position: relative;
   z-index: 1;
   display: grid;
@@ -17,10 +17,9 @@
   overflow: hidden;
   padding: 12px 20px 16px 98px;
   color: var(--video-pro-text);
-  background:
-    radial-gradient(circle at 50% -10%, rgba(216, 255, 79, 0.045), transparent 32%),
-    var(--video-pro-bg);
+  background: var(--video-pro-bg);
 }
+
 
 .video-pro-shell button,
 .video-pro-shell select,
@@ -197,7 +196,7 @@
   background: transparent;
   font-size: 12px;
   font-weight: 850;
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 .video-pro-provider-picker select:focus {
@@ -205,8 +204,8 @@
 }
 
 .video-pro-provider-picker select option {
-  color: #f4fff6;
-  background: #1b221e;
+  color: #18191b;
+  background: #ffffff;
 }
 
 .video-pro-model-picker > span {
@@ -214,7 +213,7 @@
 }
 
 .video-pro-model-picker svg {
-  color: #a894ff;
+  color: #4a6b5d;
 }
 
 .video-pro-model-picker select {
@@ -226,7 +225,7 @@
   background: transparent;
   font-size: 12px;
   font-weight: 850;
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 .video-pro-model-picker select:focus {
@@ -234,9 +233,10 @@
 }
 
 .video-pro-model-picker select option {
-  color: #f4fff6;
-  background: #1b221e;
+  color: #18191b;
+  background: #ffffff;
 }
+
 
 .video-pro-settings-button {
   display: grid;
@@ -1202,14 +1202,15 @@
 .video-pro-assistant-model {
   min-height: 38px;
   border: 1px solid var(--video-pro-border);
-  border-radius: 16px;
+  border-radius: 8px;
   padding: 0 10px;
-  color: rgba(244, 255, 246, 0.76);
-  background: rgba(255, 255, 255, 0.045);
-  font-size: 10px;
-  font-weight: 800;
-  color-scheme: dark;
+  color: var(--video-pro-text);
+  background: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  color-scheme: light;
 }
+
 
 .video-pro-result-filter > span {
   display: grid;

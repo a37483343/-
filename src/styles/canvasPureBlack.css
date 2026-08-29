@@ -1,34 +1,37 @@
-/* Neutralize the old green-tinted base surfaces without changing accents or node colors. */
+/* Neutralize base surfaces with light Morandi canvas palette */
 .canvas-stage,
-.canvas-stage .workflow-canvas.canvas-root.theme-dark,
-.canvas-stage .workflow-canvas.theme-dark .canvas-grid,
+.canvas-stage .workflow-canvas,
+.canvas-stage .workflow-canvas .canvas-grid,
 .canvas-stage .free-canvas {
-  background-color: #000 !important;
+  background-color: #f5f6f8 !important;
 }
 
-.canvas-stage .workflow-canvas.canvas-root.theme-dark {
-  --miro-board: #000;
-  --miro-board-2: #000;
-  background: #000 !important;
+.canvas-stage .workflow-canvas.canvas-root {
+  --miro-board: #f5f6f8;
+  --miro-board-2: #f5f6f8;
+  background: #f5f6f8 !important;
 }
 
 .workspace-utility-shell {
-  background: #000;
+  background: #f5f6f8;
 }
 
 .workspace-utility-topbar {
-  background: rgba(0, 0, 0, 0.96);
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(20px);
 }
 
 .canvas-workspace-rail {
-  background: rgba(0, 0, 0, 0.92);
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(20px);
 }
 
 .workspace-settings-panel {
-  background: rgba(10, 10, 10, 0.96);
+  background: rgba(255, 255, 255, 0.95);
 }
 
 .workspace-settings-panel .api-provider-sidebar,
 .workspace-settings-panel .api-settings-workspace {
-  background: rgba(13, 13, 13, 0.96);
+  background: #f8fafc;
 }
+

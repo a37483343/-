@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>潮丸 Flow AI 空间画布与命令中心结合方案全景效果图</title>
+  <style>
+    :root {
+      --bg: #f5f6f8;
+      --surface: #ffffff;
+      --border: rgba(0, 0, 0, 0.08);
+      --text: #18191b;
+      --muted: #4a5160;
+      --sage: #4a6b5d;
+      --charcoal: #242831;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans SC", sans-serif; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      padding: 40px 24px 80px;
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+    header {
+      margin-bottom: 40px;
+      text-align: center;
+    }
+    header h1 {
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      margin-bottom: 10px;
+    }
+    header p {
+      color: var(--muted);
+      font-size: 16px;
+    }
+    .cards-flow {
+      display: flex;
+      flex-direction: column;
+      gap: 48px;
+    }
+    .mockup-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      overflow: hidden;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.05);
+      transition: transform 160ms ease, box-shadow 160ms ease;
+    }
+    .mockup-card:hover {
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.09);
+    }
+    .card-header {
+      padding: 24px 32px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #fafbfc;
+      gap: 20px;
+    }
+    .card-badge {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--sage);
+      background: rgba(74, 107, 93, 0.1);
+      padding: 6px 14px;
+      border-radius: 9999px;
+      white-space: nowrap;
+    }
+    .card-title-group h2 {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .card-title-group p {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .img-container {
+      width: 100%;
+      background: #eef1f5;
+      padding: 16px;
+      display: flex;
+      justify-content: center;
+    }
+    .img-container img {
+      width: 100%;
+      height: auto;
+      border-radius: 12px;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.08);
+      border: 1px solid rgba(0,0,0,0.08);
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🪐 空间画布工作台 ✕ 灵感命令中心：3 套融合创新方案</h1>
+      <p>将「无限画布项目工作台」的空间漫游感与「Spotlight 命令搜索/快捷启动」的极速效率深度融合</p>
+    </header>
+
+    <div class="cards-flow">
+      <!-- 融合方案一 -->
+      <div class="mockup-card">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2>融合方案一：【空间画布底座 + 悬浮灵感命令岛（Spatial Desk + Command Island）】★ 强烈推荐</h2>
+            <p>全屏为沉浸式轻柔点阵无限画布，项目以立体毛玻璃卡片悬浮在空间中；顶部悬浮灵动毛玻璃命令岛（⌘K 搜索 + 4 个快捷药丸），左下缩放、右下鹰眼微缩地图，极具未来感与生产力。</p>
+          </div>
+          <span class="card-badge">方案一 · 空间中枢推荐</span>
+        </div>
+        <div class="img-container">
+          <img src="/fusion-previews/fusion_1_spatial_command_island.png" alt="融合方案一：空间画布底座 + 悬浮灵感命令岛">
+        </div>
+      </div>
+
+      <!-- 融合方案二 -->
+      <div class="mockup-card">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2>融合方案二：【双模自由无缝切换（【空间画布工作台】⇄【居中命令台】）】</h2>
+            <p>顶部导航栏集成无缝分段器（Segmented Dock），用户可随时一键在「🪐 空间画布工作台（点阵漫游）」与「🔍 居中灵感命令台（Raycast 纯粹极简）」之间丝滑切换。</p>
+          </div>
+          <span class="card-badge" style="color: #242831; background: rgba(36,40,49,0.1);">方案二 · 双模切换</span>
+        </div>
+        <div class="img-container">
+          <img src="/fusion-previews/fusion_2_dual_mode_switcher.png" alt="融合方案二：双模自由切换">
+        </div>
+      </div>
+
+      <!-- 融合方案三 -->
+      <div class="mockup-card">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2>融合方案三：【左侧专业极简 Dock + 顶部命令搜索 + 空间画布矩阵】</h2>
+            <p>左侧保留极克制的 72px 图标侧边坞（项目、资产库、生图、分镜、设置），顶部嵌入高透命令搜索栏，右侧主视口为无限空间画板，极具专业工作台秩序感。</p>
+          </div>
+          <span class="card-badge" style="color: #4f6785; background: rgba(79,103,133,0.1);">方案三 · 专业工作台</span>
+        </div>
+        <div class="img-container">
+          <img src="/fusion-previews/fusion_3_pro_dock_spatial.png" alt="融合方案三：左侧专业 Dock + 空间画布矩阵">
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -54,7 +54,7 @@ export function workflowCanvasRootClassName({
     canvasPrefs.reduceTransparency ? 'reduce-transparency' : '',
     aiAssistantCollapsed ? 'ai-assistant-collapsed' : 'ai-assistant-expanded',
     !aiAssistantCollapsed && agentEngine === 'codex-sidecar' ? 'codex-sidecar-expanded' : '',
-    'theme-dark',
+    'theme-light',
     canvasPanMode === 'space-left' ? 'pan-mode-space-left' : 'pan-mode-wheel',
     spacePanActive ? 'is-space-pan-ready' : '',
     annotationMode ? 'is-annotation-mode' : '',

@@ -94,6 +94,10 @@ export interface RootViewTopbarParams {
   systemAnnouncement: SystemAnnouncement;
   apiSettingsOpen: boolean;
   setAiAssistantCollapsed: (collapsed: boolean) => void;
+  layoutInspectorOpen?: boolean;
+  layoutIssueCount?: number;
+  onAutoLayout?: () => void;
+  onToggleLayoutInspector?: () => void;
 }
 
 export interface RootViewDialogParams {
@@ -204,6 +208,10 @@ export interface RootViewOverlayParams {
     startWorld: CanvasPoint,
   ) => void;
   connectMultiSelectionToTarget: (sourceNodeIds: string[], target: CanvasNodeData | string) => unknown;
+  layoutInspectorOpen?: boolean;
+  layoutReport?: import('../../canvas/layout/canvasAutoLayout').LayoutDiagnosticReport;
+  onAutoLayout?: () => void;
+  onCloseLayoutInspector?: () => void;
 }
 
 export interface RootViewAnnotationToolbarParams {

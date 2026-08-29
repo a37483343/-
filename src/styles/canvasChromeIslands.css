@@ -1,9 +1,10 @@
 /* Break the full-height/full-width chrome into purposeful floating islands. */
 :root {
-  --canvas-chrome-island-bg: rgba(17, 20, 19, 0.96);
-  --canvas-chrome-island-border: rgba(230, 241, 234, 0.13);
-  --canvas-chrome-island-shadow: 0 16px 42px rgba(0, 0, 0, 0.32);
+  --canvas-chrome-island-bg: rgba(255, 255, 255, 0.85);
+  --canvas-chrome-island-border: rgba(0, 0, 0, 0.08);
+  --canvas-chrome-island-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 16px 48px -8px rgba(0, 0, 0, 0.08);
 }
+
 
 .workflow-canvas {
   --canvas-rail-left: 8px;

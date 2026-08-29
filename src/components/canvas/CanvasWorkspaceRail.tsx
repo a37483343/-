@@ -282,9 +282,6 @@ export const CanvasWorkspaceRail = memo(function CanvasWorkspaceRail({
           >
             <Workflow size={19} />
           </RailButton>
-          <RailButton label="图片" active={activeView === 'image'} testId="canvas-workspace-open-image" onClick={onOpenImageStudio}>
-            <ImageIcon size={19} />
-          </RailButton>
           <RailButton label="视频" active={activeView === 'video'} testId="canvas-workspace-open-video" onClick={onOpenVideoStudio}>
             <Clapperboard size={19} />
           </RailButton>
@@ -311,7 +308,6 @@ export const CanvasWorkspaceRail = memo(function CanvasWorkspaceRail({
           </RailButton>
         </div>
       </aside>
-
       {quickCreateOpen ? (
         <section className="canvas-quick-create-popover" role="menu" aria-label="快速创建">
           <header>

@@ -6,10 +6,20 @@
   align-items: center !important;
   gap: 6px !important;
   padding: 6px !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 14px !important;
+  background: rgba(255, 255, 255, 0.85) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 16px 48px -8px rgba(0, 0, 0, 0.08) !important;
+  backdrop-filter: blur(24px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
 }
 
 .workflow-canvas .canvas-fit-button {
   padding-inline: 10px !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 8px !important;
+  color: #18191b !important;
+  background: #ffffff !important;
 }
 
 .workflow-canvas .canvas-hint {
@@ -19,26 +29,35 @@
   top: auto !important;
   max-width: min(560px, calc(100vw - 430px)) !important;
   padding: 9px 12px !important;
-  color: var(--miro-muted) !important;
+  color: #5e6673 !important;
   font-size: 12px !important;
   transform: translateX(-50%) !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 10px !important;
+  background: rgba(255, 255, 255, 0.9) !important;
+  backdrop-filter: blur(16px) saturate(180%) !important;
 }
 
 .workflow-canvas .canvas-minimap {
   width: 210px !important;
   padding: 10px !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 14px !important;
+  background: rgba(255, 255, 255, 0.9) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 16px 48px -8px rgba(0, 0, 0, 0.08) !important;
+  backdrop-filter: blur(24px) saturate(180%) !important;
 }
 
 .workflow-canvas .canvas-minimap-stage {
-  --canvas-minimap-node-fill: rgba(76, 161, 103, 0.44);
-  --canvas-minimap-node-border: rgba(147, 245, 184, 0.5);
-  --canvas-minimap-selected-fill: rgba(111, 255, 160, 0.94);
-  --canvas-minimap-selected-border: rgba(198, 255, 220, 0.9);
-  border: 1px solid var(--miro-border) !important;
-  border-radius: 16px !important;
+  --canvas-minimap-node-fill: rgba(36, 40, 49, 0.15);
+  --canvas-minimap-node-border: rgba(36, 40, 49, 0.3);
+  --canvas-minimap-selected-fill: #242831;
+  --canvas-minimap-selected-border: #242831;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 10px !important;
   background:
-    radial-gradient(circle, rgba(31, 42, 55, 0.14) 1px, transparent 1.4px),
-    var(--miro-soft) !important;
+    radial-gradient(circle, rgba(0, 0, 0, 0.12) 1px, transparent 1.4px),
+    #f8fafc !important;
   background-size: 16px 16px, auto !important;
 }
 
@@ -52,23 +71,9 @@
 }
 
 .workflow-canvas .canvas-minimap-viewport {
-  border-radius: 16px !important;
-}
-
-.workflow-canvas .canvas-minimap-viewport {
-  border-color: var(--miro-blue) !important;
-  background: var(--miro-blue-soft) !important;
-}
-
-.workflow-canvas .canvas-status-bar {
-  right: 16px !important;
-  bottom: 16px !important;
-  width: auto !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 12px !important;
-  padding: 7px 10px !important;
-  color: var(--miro-muted) !important;
+  border-radius: 8px !important;
+  border: 1px solid #242831 !important;
+  background: rgba(36, 40, 49, 0.08) !important;
 }
 
 .workflow-canvas .canvas-pan-settings {
@@ -80,7 +85,7 @@
   display: inline-flex !important;
   padding: 0 !important;
   overflow: visible !important;
-  color: var(--miro-ink) !important;
+  color: #18191b !important;
 }
 
 .workflow-canvas .canvas-pan-settings-trigger {
@@ -89,18 +94,16 @@
   gap: 7px !important;
   box-sizing: border-box !important;
   height: 36px !important;
-  border: 1px solid rgba(216, 255, 95, 0.34) !important;
-  border-radius: 16px !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 8px !important;
   padding: 0 11px !important;
-  color: rgba(216, 255, 95, 0.94) !important;
-  background:
-    linear-gradient(135deg, rgba(216, 255, 95, 0.12), rgba(156, 246, 191, 0.05)),
-    rgba(29, 42, 35, 0.92) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11) !important;
+  color: #5e6673 !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
   cursor: pointer !important;
   font: inherit !important;
   font-size: 12px !important;
-  font-weight: 850 !important;
+  font-weight: 600 !important;
   line-height: 1 !important;
   white-space: nowrap !important;
 }
@@ -112,17 +115,17 @@
 }
 
 .workflow-canvas .canvas-pan-settings-trigger strong {
-  color: rgba(245, 255, 249, 0.9) !important;
+  color: #18191b !important;
   font-size: 11px !important;
   line-height: 1 !important;
 }
 
 .workflow-canvas .canvas-pan-settings-trigger:hover,
 .workflow-canvas .canvas-pan-settings-trigger:focus-visible {
-  border-color: rgba(216, 255, 95, 0.62) !important;
-  box-shadow:
-    0 0 0 3px rgba(216, 255, 95, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+  border-color: rgba(36, 40, 49, 0.25) !important;
+  color: #18191b !important;
+  background: #f8fafc !important;
+  box-shadow: none !important;
   outline: none !important;
 }
 
@@ -134,17 +137,15 @@
   gap: 14px !important;
   width: min(360px, calc(100vw - 32px)) !important;
   box-sizing: border-box !important;
-  border: 1px solid rgba(216, 255, 95, 0.28) !important;
-  border-radius: 16px !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 14px !important;
   padding: 16px !important;
-  background:
-    linear-gradient(135deg, rgba(35, 45, 43, 0.98), rgba(17, 24, 25, 0.98)),
-    rgba(20, 27, 28, 0.96) !important;
+  background: rgba(255, 255, 255, 0.95) !important;
   box-shadow:
-    0 22px 48px rgba(0, 0, 0, 0.44),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
-  backdrop-filter: blur(18px) saturate(150%) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(150%) !important;
+    0 1px 3px rgba(0, 0, 0, 0.02),
+    0 20px 52px -8px rgba(0, 0, 0, 0.1) !important;
+  backdrop-filter: blur(24px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
 }
 
 .workflow-canvas .canvas-pan-settings-popover::after {
@@ -154,9 +155,9 @@
   bottom: -8px !important;
   width: 14px !important;
   height: 14px !important;
-  border-right: 1px solid rgba(216, 255, 95, 0.28) !important;
-  border-bottom: 1px solid rgba(216, 255, 95, 0.28) !important;
-  background: rgba(17, 24, 25, 0.98) !important;
+  border-right: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+  background: #ffffff !important;
   transform: rotate(45deg) !important;
 }
 
@@ -167,54 +168,54 @@
 }
 
 .workflow-canvas .canvas-pan-settings-popover header strong {
-  color: rgba(245, 255, 249, 0.96) !important;
-  font-size: 16px !important;
-  font-weight: 900 !important;
+  color: #18191b !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
 }
 
 .workflow-canvas .canvas-pan-settings-popover header span,
 .workflow-canvas .canvas-pan-settings-popover section > span,
 .workflow-canvas .canvas-pan-settings-popover li {
-  color: rgba(216, 230, 223, 0.68) !important;
+  color: #5e6673 !important;
   font-size: 12px !important;
   line-height: 1.45 !important;
 }
 
 .workflow-canvas .canvas-pan-settings-popover section > span {
-  color: rgba(235, 249, 242, 0.86) !important;
-  font-weight: 850 !important;
+  color: #18191b !important;
+  font-weight: 600 !important;
 }
 
 .workflow-canvas .canvas-pan-mode-toggle {
   display: grid !important;
   grid-template-columns: 1fr 1.16fr !important;
   gap: 6px !important;
-  border: 1px solid rgba(226, 255, 240, 0.1) !important;
-  border-radius: 16px !important;
-  padding: 6px !important;
-  background: rgba(9, 15, 15, 0.54) !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 10px !important;
+  padding: 4px !important;
+  background: #f1f3f5 !important;
 }
 
 .workflow-canvas .canvas-pan-mode-toggle button {
   min-width: 0 !important;
   height: 30px !important;
   border: 1px solid transparent !important;
-  border-radius: 16px !important;
+  border-radius: 8px !important;
   padding: 0 9px !important;
-  color: rgba(216, 230, 223, 0.78) !important;
-  background: rgba(255, 255, 255, 0.04) !important;
+  color: #5e6673 !important;
+  background: transparent !important;
   cursor: pointer !important;
   font: inherit !important;
   font-size: 12px !important;
-  font-weight: 850 !important;
+  font-weight: 600 !important;
   white-space: nowrap !important;
 }
 
 .workflow-canvas .canvas-pan-mode-toggle button.is-selected {
-  border-color: rgba(216, 255, 95, 0.38) !important;
-  color: rgba(12, 20, 15, 0.96) !important;
-  background: linear-gradient(90deg, #9cf6bf, #d8ff5f) !important;
-  box-shadow: 0 10px 24px rgba(156, 246, 191, 0.12) !important;
+  border-color: rgba(0, 0, 0, 0.08) !important;
+  color: #18191b !important;
+  background: #ffffff !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05) !important;
 }
 
 .workflow-canvas .canvas-pan-settings-popover ul {
@@ -234,25 +235,23 @@
   gap: 3px !important;
   min-width: 230px !important;
   padding: 10px 14px !important;
-  border: 1px solid rgba(216, 255, 95, 0.36) !important;
-  border-radius: 16px !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 12px !important;
   text-align: center !important;
   transform: translate(-50%, -50%) !important;
   pointer-events: none !important;
-  background:
-    linear-gradient(135deg, rgba(216, 255, 95, 0.1), rgba(156, 246, 191, 0.05)),
-    rgba(16, 23, 22, 0.88) !important;
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.34) !important;
+  background: rgba(255, 255, 255, 0.95) !important;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.08) !important;
 }
 
 .workflow-canvas .canvas-space-pan-cue strong {
-  color: rgba(216, 255, 95, 0.96) !important;
+  color: #18191b !important;
   font-size: 13px !important;
-  font-weight: 900 !important;
+  font-weight: 700 !important;
 }
 
 .workflow-canvas .canvas-space-pan-cue span {
-  color: rgba(235, 249, 242, 0.82) !important;
+  color: #5e6673 !important;
   font-size: 12px !important;
 }
 
@@ -310,6 +309,10 @@
   gap: 10px !important;
   padding: 0 11px !important;
   line-height: 1 !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 10px !important;
+  background: rgba(255, 255, 255, 0.85) !important;
+  backdrop-filter: blur(16px) saturate(180%) !important;
 }
 
 .workflow-canvas .canvas-bottom-right-hud > .canvas-status-bar span,
@@ -319,6 +322,7 @@
   flex: 0 0 auto !important;
   height: 100% !important;
   line-height: 1 !important;
+  color: #5e6673 !important;
 }
 
 .workflow-canvas .canvas-bottom-right-hud > .canvas-status-bar input {
@@ -349,4 +353,3 @@
     width: calc(100vw - 24px) !important;
   }
 }
-

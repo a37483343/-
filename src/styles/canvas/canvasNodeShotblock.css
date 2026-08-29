@@ -1,15 +1,15 @@
 .workflow-canvas .canvas-node.free-node--shotblock {
-  --shotblock-amber: #e8b04b;
-  --shotblock-green: #43b87a;
-  --shotblock-red: #dc5d67;
-  --shotblock-blue: #5aa7d9;
-  border-color: rgba(232, 176, 75, 0.36);
-  background: #191b21;
+  --shotblock-amber: #9c7738;
+  --shotblock-green: #4a6b5d;
+  --shotblock-red: #9e5854;
+  --shotblock-blue: #4f6785;
+  border-color: rgba(156, 119, 56, 0.25);
+  background: #ffffff;
 }
 
 .workflow-canvas .canvas-node.free-node--shotblock:is(.is-selected, .selected) {
-  border-color: rgba(232, 176, 75, 0.76);
-  box-shadow: 0 0 0 1px rgba(232, 176, 75, 0.18), 0 14px 34px rgba(0, 0, 0, 0.34);
+  border-color: rgba(156, 119, 56, 0.5);
+  box-shadow: 0 0 0 1px rgba(156, 119, 56, 0.15), 0 14px 34px rgba(0, 0, 0, 0.08);
 }
 
 /* The selected controls already communicate state; avoid the generic blue node ring. */
@@ -26,17 +26,17 @@
   min-height: 220px;
   overflow: hidden;
   contain: layout paint style;
-  background: #15161c;
+  background: #ffffff;
 }
 
 .shotblock-node-preview__stage {
   position: relative;
   min-height: 0;
   overflow: hidden;
-  background-color: #15161c;
+  background-color: #f8fafc;
   background-image:
-    linear-gradient(rgba(86, 92, 108, 0.18) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(86, 92, 108, 0.18) 1px, transparent 1px);
+    linear-gradient(rgba(0, 0, 0, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.05) 1px, transparent 1px);
   background-size: 28px 28px;
 }
 
@@ -44,7 +44,7 @@
   content: '';
   position: absolute;
   inset: 12% 8%;
-  border: 1px solid rgba(232, 176, 75, 0.12);
+  border: 1px solid rgba(156, 119, 56, 0.15);
   pointer-events: none;
 }
 
@@ -64,7 +64,7 @@
   position: absolute;
   width: 24px;
   aspect-ratio: 1;
-  border: 3px solid #15161c;
+  border: 3px solid #ffffff;
   border-radius: 50%;
   box-shadow: 0 0 0 2px currentColor;
 }
@@ -91,9 +91,9 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  color: #17191e;
+  color: #ffffff;
   background: var(--shotblock-green);
-  border: 3px solid #15161c;
+  border: 3px solid #ffffff;
   border-radius: 50%;
   box-shadow: 0 0 0 2px var(--shotblock-green);
   transform: rotate(-18deg);
@@ -105,8 +105,8 @@
   bottom: 14%;
   width: 31%;
   aspect-ratio: 16 / 9;
-  border: 2px solid rgba(232, 176, 75, 0.72);
-  box-shadow: inset 0 0 0 1px rgba(21, 22, 28, 0.8);
+  border: 2px solid rgba(156, 119, 56, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
 }
 
 .shotblock-node-preview__footer {
@@ -116,8 +116,8 @@
   gap: 12px;
   min-height: 68px;
   padding: 10px 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  background: #202229;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  background: #ffffff;
 }
 
 .shotblock-node-preview__footer > div,
@@ -130,7 +130,7 @@
 .shotblock-node-preview__footer strong,
 .shotblock-selected-controls strong {
   overflow: hidden;
-  color: #f4efe4;
+  color: #18191b;
   font-size: 13px;
   font-weight: 650;
   text-overflow: ellipsis;
@@ -140,7 +140,7 @@
 .shotblock-node-preview__footer span,
 .shotblock-selected-controls span {
   overflow: hidden;
-  color: #a6a8b0;
+  color: #5e6673;
   font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -153,9 +153,9 @@
   gap: 12px;
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid rgba(232, 176, 75, 0.2);
+  border: 1px solid rgba(156, 119, 56, 0.2);
   border-radius: 16px;
-  background: rgba(27, 29, 35, 0.94);
+  background: rgba(255, 255, 255, 0.94);
 }
 
 .shotblock-workspace-overlay {
@@ -167,8 +167,8 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: #15161c;
-  color: #f4efe4;
+  background: #f5f6f8;
+  color: #18191b;
   contain: strict;
 }
 
@@ -178,8 +178,8 @@
   justify-content: space-between;
   gap: 12px;
   padding: 0 8px 0 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
-  background: #202229;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  background: #ffffff;
 }
 
 .shotblock-workspace-overlay__bar > span {
@@ -187,7 +187,7 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  color: #e8b04b;
+  color: #9c7738;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0;
@@ -207,10 +207,11 @@
   place-items: center;
   width: 100%;
   height: 100%;
-  color: #a6a8b0;
-  background: #15161c;
+  color: #5e6673;
+  background: #f5f6f8;
   font-size: 13px;
 }
+
 
 .workflow-canvas .canvas-node.free-node--shotblock .shotblock-node-preview {
   display: grid;

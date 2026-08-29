@@ -37,8 +37,8 @@
 .business-entitlement-page,
 .business-entitlement-loading {
   min-height: 100vh;
-  color: #e8efe9;
-  background: #111714;
+  color: #18191b;
+  background: #f5f6f8;
   font-family: "Noto Sans SC Variable", "Microsoft YaHei", sans-serif;
   letter-spacing: 0;
 }
@@ -48,7 +48,7 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  color: #aeb9b2;
+  color: #5e6673;
   font-size: 13px;
 }
 
@@ -67,7 +67,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 0 24px;
-  border-bottom: 1px solid #2b3630;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
 }
 
 .business-entitlement-page > header button,
@@ -76,7 +76,7 @@
   align-items: center;
   min-height: 40px;
   gap: 8px;
-  color: #b9c4bd;
+  color: #5e6673;
   background: transparent;
   border: 0;
   font: 600 12px/1 "Noto Sans SC Variable", "Microsoft YaHei", sans-serif;
@@ -91,10 +91,10 @@
   width: min(650px, calc(100% - 32px));
   margin: auto;
   padding: 42px;
-  background: #19211d;
-  border: 1px solid #344039;
-  border-radius: 8px;
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.3);
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 14px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 16px 48px -8px rgba(0, 0, 0, 0.08);
 }
 
 .business-entitlement-icon {

@@ -1,6 +1,7 @@
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useMemo, useState, type RefObject } from 'react';
 import { useWorkflowCanvasRootViewProps } from '../../components/canvas/useWorkflowCanvasRootViewProps';
 import { effectiveImageAssetIdsForNode } from '../features/image-preview/imagePreviewState';
+import { detectLayoutIssues } from '../layout/canvasAutoLayout';
 import { useAnnotationToolbarPlacement } from './useAnnotationToolbarPlacement';
 import { useWorkflowCanvasAnnotationCommands } from './useWorkflowCanvasAnnotationCommands';
 import { useWorkflowCanvasAnnotationEventBridge } from './useWorkflowCanvasAnnotationEventBridge';
@@ -260,6 +261,12 @@ export function useWorkflowCanvasPresentationController({
     focusViewportAtWorldPoint: viewport.focusViewportAtWorldPoint,
   });
 
+  const [layoutInspectorOpen, setLayoutInspectorOpen] = useState(false);
+  const layoutReport = useMemo(
+    () => detectLayoutIssues(graph.nodes, graph.canvasEdges),
+    [graph.canvasEdges, graph.nodes],
+  );
+
   return useWorkflowCanvasRootViewProps({
     stableActions,
     fileInputRef: execution.fileInputRef,
@@ -322,6 +329,10 @@ export function useWorkflowCanvasPresentationController({
       apiSettingsOpen: floating.apiSettingsOpen,
       canvasPrefs: stores.canvasPrefs,
       setAiAssistantCollapsed: assistantWorkspace.setAiAssistantCollapsed,
+      layoutInspectorOpen,
+      layoutIssueCount: layoutReport.totalIssues,
+      onAutoLayout: execution.autoLayoutCanvas,
+      onToggleLayoutInspector: () => setLayoutInspectorOpen((prev) => !prev),
     },
     dialog: {
       apiSettingsRef: workspace.apiSettingsRef,
@@ -420,6 +431,10 @@ export function useWorkflowCanvasPresentationController({
       onFocusWorkflowTemplateNode: interaction.focusWorkflowTemplateNode,
       startMultiSelectionConnect: interaction.startMultiSelectionConnect,
       connectMultiSelectionToTarget: interaction.connectMultiSelectionToTarget,
+      layoutInspectorOpen,
+      layoutReport,
+      onAutoLayout: execution.autoLayoutCanvas,
+      onCloseLayoutInspector: () => setLayoutInspectorOpen(false),
     },
     annotationToolbar: {
       annotationToolbarVisible,

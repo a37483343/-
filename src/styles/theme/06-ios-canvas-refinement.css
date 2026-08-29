@@ -252,79 +252,60 @@
 .connection-handle:hover,
 .connection-handle:focus-visible,
 .port:hover {
-  border-color: rgba(210, 255, 230, 0.72);
-  color: #03170c;
-  background:
-    radial-gradient(circle at 28% 22%, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.18) 28%, rgba(216, 255, 95, 0.84) 62%, rgba(10, 20, 14, 0.96));
-  box-shadow:
-    0 0 0 5px rgba(216, 255, 95, 0.13),
-    0 0 26px rgba(216, 255, 95, 0.42),
-    0 18px 42px rgba(0, 0, 0, 0.52),
-    inset 0 1px 0 rgba(255, 255, 255, 0.58);
-}
-
-.connection-handle--left:hover,
-.connection-handle--left:focus-visible,
-.connection-handle--right:hover,
-.connection-handle--right:focus-visible {
-  transform: translateY(-50%) scale(1.28);
+  transform: translateY(-50%) scale(1.2);
 }
 
 .connection-path,
 .canvas-edge {
-  stroke: rgba(120, 255, 180, 0.3);
+  stroke: rgba(36, 40, 49, 0.35);
   stroke-width: 1.8;
   fill: none;
-  filter: drop-shadow(0 0 7px rgba(216, 255, 95, 0.18));
+  filter: none;
 }
 
 .connection-path:hover,
 .connection-path.selected,
 .connection-path.is-selected,
 .canvas-edge.is-selected {
-  stroke: rgba(216, 255, 95, 0.86);
+  stroke: #242831;
   stroke-width: 2.4;
-  filter:
-    drop-shadow(0 0 8px rgba(216, 255, 95, 0.38))
-    drop-shadow(0 0 18px rgba(216, 255, 95, 0.16));
+  filter: none;
 }
 
 .connection-path.running,
 .connection-path.is-running,
 .connection-path.active,
 .canvas-edge--draft {
-  stroke: rgba(216, 255, 95, 0.92);
-  stroke-dasharray: 7 9;
+  stroke: #4a6b5d;
+  stroke-dasharray: 6 6;
   animation: liquid-line-flow 1.15s linear infinite;
 }
 
 .canvas-edge--prompt {
-  stroke: rgba(120, 255, 180, 0.3);
+  stroke: rgba(36, 40, 49, 0.35);
 }
 
 .canvas-edge--reference {
-  stroke: rgba(110, 220, 255, 0.42);
+  stroke: rgba(79, 103, 133, 0.5);
 }
 
 .canvas-edge--result {
-  stroke: rgba(230, 255, 240, 0.48);
+  stroke: rgba(74, 107, 93, 0.5);
 }
 
 .canvas-edge--text-result {
-  stroke: rgba(255, 230, 150, 0.5);
+  stroke: rgba(156, 119, 56, 0.5);
 }
 
 .canvas-menu {
   width: 204px;
-  border-color: var(--glass-border);
+  border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 16px;
   padding: 10px 7px;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.025)),
-    var(--glass-bg-strong);
-  box-shadow:
-    0 26px 80px rgba(0, 0, 0, 0.58),
-    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.08);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   animation: glass-menu-in 140ms ease-out both;
 }
 
@@ -332,35 +313,19 @@
 .menu-item {
   position: relative;
   overflow: hidden;
-  border-radius: 16px;
-  color: rgba(233, 255, 241, 0.9);
+  border-radius: 12px;
+  color: #18191b;
 }
 
 .canvas-menu-item:hover,
 .menu-item:hover {
-  background: rgba(216, 255, 95, 0.12);
-}
-
-.canvas-menu-item:hover::before,
-.menu-item:hover::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.14), transparent);
-  transform: translateX(-100%);
-  animation: menu-highlight-sweep 700ms ease;
+  background: rgba(0, 0, 0, 0.05);
 }
 
 .canvas-menu-separator {
   height: 1px;
   margin: 8px 7px;
-  background: rgba(255, 255, 255, 0.07);
-}
-
-.canvas-inspector {
-  right: 18px;
-  border-radius: 16px;
+  background: rgba(0, 0, 0, 0.08);
 }
 
 .canvas-inspector-header {

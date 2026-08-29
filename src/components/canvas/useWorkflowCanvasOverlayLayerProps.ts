@@ -64,6 +64,10 @@ export function useWorkflowCanvasOverlayLayerProps({
   updateCanvasPrefs,
   startMultiSelectionConnect,
   connectMultiSelectionToTarget,
+  layoutInspectorOpen,
+  layoutReport,
+  onAutoLayout,
+  onCloseLayoutInspector,
 }: RootViewOverlayParams, stableActions: WorkflowCanvasStableActions): WorkflowCanvasRootViewProps['overlayLayerProps'] {
   const multiSelectionSources = useMemo(() => (
     resolveMultiSelectionImageSources(nodes, selectedCanvasNodeIds)
@@ -195,6 +199,13 @@ export function useWorkflowCanvasOverlayLayerProps({
       onOpenImagePreview: stableActions.stableOpenImagePreview,
       onDownloadImage: stableActions.stableDownloadImage,
       onOpenApiSettings: stableActions.stableToggleApiSettings,
+    } : null,
+    layoutInspectorProps: layoutInspectorOpen && layoutReport ? {
+      enabled: layoutInspectorOpen,
+      report: layoutReport,
+      nodes,
+      onAutoLayout: onAutoLayout ?? (() => {}),
+      onClose: onCloseLayoutInspector ?? (() => {}),
     } : null,
     runQueueProps: {
       nodes,

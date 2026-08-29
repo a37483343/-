@@ -9,16 +9,17 @@
 }
 
 :is(.workflow-canvas, .workspace-settings-panel) .api-cloud-provider-workspace {
-  --business-surface: #121713;
-  --business-surface-soft: #171d18;
-  --business-ink: #eef4ef;
-  --business-muted: #aebbb1;
-  --business-border: rgba(230, 241, 233, 0.14);
-  --business-green: #79c990;
+  --business-surface: #ffffff;
+  --business-surface-soft: #f8fafc;
+  --business-ink: #18191b;
+  --business-muted: #5e6673;
+  --business-border: rgba(0, 0, 0, 0.08);
+  --business-green: #4a6b5d;
   align-content: start;
   overflow: auto;
   padding: 24px;
 }
+
 
 :is(.workflow-canvas, .workspace-settings-panel) .canvas-cloud-provider-manager {
   width: min(100%, 980px);

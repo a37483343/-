@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>潮丸 Flow AI 首页「简约大气」7 套全景方案对比</title>
+  <style>
+    :root {
+      --bg: #f5f6f8;
+      --surface: #ffffff;
+      --border: rgba(0, 0, 0, 0.08);
+      --text: #18191b;
+      --muted: #4a5160;
+      --sage: #4a6b5d;
+      --charcoal: #242831;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans SC", sans-serif; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      padding: 40px 24px 80px;
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+    header {
+      margin-bottom: 40px;
+      text-align: center;
+    }
+    header h1 {
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      margin-bottom: 10px;
+    }
+    header p {
+      color: var(--muted);
+      font-size: 16px;
+    }
+    .cards-flow {
+      display: flex;
+      flex-direction: column;
+      gap: 48px;
+    }
+    .mockup-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      overflow: hidden;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.05);
+      transition: transform 160ms ease, box-shadow 160ms ease;
+    }
+    .mockup-card:hover {
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.09);
+    }
+    .card-header {
+      padding: 24px 32px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #fafbfc;
+      gap: 20px;
+    }
+    .card-badge {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--sage);
+      background: rgba(74, 107, 93, 0.1);
+      padding: 6px 14px;
+      border-radius: 9999px;
+      white-space: nowrap;
+    }
+    .card-title-group h2 {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .card-title-group p {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .img-container {
+      width: 100%;
+      background: #eef1f5;
+      padding: 16px;
+      display: flex;
+      justify-content: center;
+    }
+    .img-container img {
+      width: 100%;
+      height: auto;
+      border-radius: 12px;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.08);
+      border: 1px solid rgba(0,0,0,0.08);
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🏛️ 潮丸 Flow AI 首页「简约大气」7 套全景设计方案</h1>
+      <p>大留白 · 旗舰级气场 · 莫兰迪高阶灰 · 液态毛玻璃 · 空间探索</p>
+    </header>
+
+    <div class="cards-flow">
+      
+      <div class="mockup-card" id="card-layout_1_apple_hero_showcase">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2>#1 Apple 空间旗舰风格 · 宽幅展台型</h2>
+            <p>顶部极简通栏 + 居中宽幅全景式毛玻璃活跃项目展台 + 底部 4 列宽大画廊，主次极其分明，气场宏大。</p>
+          </div>
+          <span class="card-badge">方向一 · 旗舰展台型 (当前已落地)</span>
+        </div>
+        <div class="img-container">
+          <img src="/homepage-previews/layout_1_apple_hero_showcase.png" alt="Apple 空间旗舰风格 · 宽幅展台型">
+        </div>
+      </div>
+
+      <div class="mockup-card" id="card-layout_2_linear_pure_gallery">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2>#2 Linear / Framer 极简生产力风格 · 纯粹大画廊</h2>
+            <p>大字阶排版 + 开阔快捷启动胶囊 + 无缝 3 列大网格矩阵，极致纯净通透，适合效率型创作者。</p>
+          </div>
+          <span class="card-badge">方向二 · 极简画廊型</span>
+        </div>
+        <div class="img-container">
+          <img src="/homepage-previews/layout_2_linear_pure_gallery.png" alt="Linear / Framer 极简生产力风格 · 纯粹大画廊">
+        </div>
+      </div>
+
+      <div class="mockup-card" id="card-layout_3_cinematic_dock">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2>#3 现代艺术工坊 / 视觉画廊风格 · 底部悬浮中控 Dock</h2>
+            <p>16:9 电影级宽画幅项目缩略图 + 底部悬浮毛玻璃中控 Dock，100% 视口留给作品展示。</p>
+          </div>
+          <span class="card-badge">方向三 · 艺术工坊型</span>
+        </div>
+        <div class="img-container">
+          <img src="/homepage-previews/layout_3_cinematic_dock.png" alt="现代艺术工坊 / 视觉画廊风格 · 底部悬浮中控 Dock">
+        </div>
+      </div>
+
+      <div class="mockup-card" id="card-layout_4_split_studio">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2>#4 左右分栏中控工作台（Figma / Notion 级专业面板）</h2>
+            <p>左侧固定专业导航与快捷操作栏，右侧主视口开阔展示最近工程与数据看板，极具专业软件工作台秩序感。</p>
+          </div>
+          <span class="card-badge">方向四 · 左右分栏中控型 (新)</span>
+        </div>
+        <div class="img-container">
+          <img src="/homepage-previews/layout_4_split_studio.png" alt="左右分栏中控工作台（Figma / Notion 级专业面板）">
+        </div>
+      </div>
+
+      <div class="mockup-card" id="card-layout_5_raycast_spotlight">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2>#5 居中灵感光晕命令台（Raycast / Spotlight 极简型）</h2>
+            <p>中心聚焦发光品牌 Logo 与高阶悬浮搜索命令栏（按 ⌘K 快速检索或唤起节点），下方紧凑排列活跃胶囊与最近工程。</p>
+          </div>
+          <span class="card-badge">方向五 · 居中灵感光晕搜索台 (新)</span>
+        </div>
+        <div class="img-container">
+          <img src="/homepage-previews/layout_5_raycast_spotlight.png" alt="居中灵感光晕命令台（Raycast / Spotlight 极简型）">
+        </div>
+      </div>
+
+      <div class="mockup-card" id="card-layout_6_museum_editorial">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2>#6 现代美术馆展刊风格（Editorial 典雅非对称型）</h2>
+            <p>典雅排版字阶、极细黑色架构线、非对称建筑感展厅卡片，赋予 AI 画布极强的当代艺术工坊与杂志大刊质感。</p>
+          </div>
+          <span class="card-badge">方向六 · 现代美术馆典雅画卷 (新)</span>
+        </div>
+        <div class="img-container">
+          <img src="/homepage-previews/layout_6_museum_editorial.png" alt="现代美术馆展刊风格（Editorial 典雅非对称型）">
+        </div>
+      </div>
+
+      <div class="mockup-card" id="card-layout_7_spatial_canvas">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2>#7 全景悬浮空间画布（Spatial Canvas / VisionOS 空间感）</h2>
+            <p>背景为轻柔点阵无限画布，项目卡片以三维悬浮晶体板形式悬停在空间中，搭配顶部胶囊 Dock，充满未来画布灵动感。</p>
+          </div>
+          <span class="card-badge">方向七 · 全景悬浮空间画布 (新)</span>
+        </div>
+        <div class="img-container">
+          <img src="/homepage-previews/layout_7_spatial_canvas.png" alt="全景悬浮空间画布（Spatial Canvas / VisionOS 空间感）">
+        </div>
+      </div>
+
+    </div>
+  </div>
+</body>
+</html>

@@ -39,15 +39,15 @@
 }
 
 .canvas-node.generator-node {
-  border-color: rgba(96, 247, 165, 0.56);
+  border: 1px solid rgba(74, 107, 93, 0.28);
   border-radius: 16px;
-  background:
-    linear-gradient(155deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.018) 42%, rgba(88, 255, 154, 0.026)),
-    rgba(9, 18, 13, 0.88);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(20px) saturate(170%);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
   box-shadow:
-    0 34px 90px rgba(0, 0, 0, 0.58),
-    0 0 0 1px rgba(88, 255, 154, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    0 1px 3px rgba(0, 0, 0, 0.02),
+    0 10px 28px -4px rgba(0, 0, 0, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 .canvas-node .free-node-title {
@@ -67,7 +67,7 @@
   min-height: 32px;
   border: 0;
   padding: 0;
-  color: rgba(225, 229, 227, 0.72);
+  color: #18191b;
   background: transparent;
   box-shadow: none;
   backdrop-filter: none;
@@ -75,9 +75,9 @@
 }
 
 .canvas-node:not(.is-selected):not(.selected) .node-title-badge svg {
-  width: 24px;
-  height: 24px;
-  color: rgba(225, 229, 227, 0.66);
+  width: 20px;
+  height: 20px;
+  color: #5e6673;
 }
 
 .canvas-node:not(.is-selected):not(.selected) .node-title-badge .node-title-input {
@@ -85,9 +85,9 @@
   max-width: 220px;
   height: 32px;
   min-height: 32px;
-  color: rgba(225, 229, 227, 0.72);
-  font-size: 26px;
-  font-weight: 400;
+  color: #18191b;
+  font-size: 18px;
+  font-weight: 600;
 }
 
 .canvas-node:not(.is-selected):not(.selected) .node-title-badge .canvas-node-status-dot {
@@ -104,7 +104,7 @@
   min-height: 22px;
   border: 0;
   padding: 0;
-  color: rgba(224, 238, 231, 0.72);
+  color: #18191b;
   background: transparent;
   box-shadow: none;
   backdrop-filter: none;
@@ -119,9 +119,9 @@
   max-width: 150px;
   height: 20px;
   min-height: 20px;
-  color: rgba(224, 238, 231, 0.72);
-  font-size: 12px;
-  font-weight: 700;
+  color: #18191b;
+  font-size: 13px;
+  font-weight: 600;
   pointer-events: auto;
 }
 
@@ -145,22 +145,20 @@
   flex: 1 1 210px;
   min-height: 210px;
   overflow: hidden;
-  border: 1px solid rgba(225, 238, 232, 0.16);
-  border-radius: 16px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.012)),
-    rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 12px;
+  background: #f8fafc;
 }
 
 .canvas-node:not(.is-selected):not(.selected) .node-preview-stage {
   width: 100%;
   height: 100%;
   min-height: 0;
-  border-color: rgba(255, 255, 255, 0.13);
-  border-radius: 16px;
-  color: rgba(210, 214, 212, 0.48);
-  background: #262827;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  border-color: rgba(0, 0, 0, 0.08);
+  border-radius: 12px;
+  color: #5e6673;
+  background: #f8fafc;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 .canvas-node:not(.is-selected):not(.selected) .node-preview-stage__icon {
@@ -175,17 +173,14 @@
 .generator-node .node-preview-stage {
   flex-basis: 214px;
   min-height: 214px;
-  border-color: rgba(225, 238, 232, 0.14);
-  border-radius: 16px;
-  background:
-    radial-gradient(circle at 50% 10%, rgba(255, 255, 255, 0.08), transparent 36%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.034), rgba(255, 255, 255, 0.012)),
-    rgba(8, 12, 10, 0.48);
+  border-color: rgba(0, 0, 0, 0.08);
+  border-radius: 12px;
+  background: #f8fafc;
 }
 
 .node-preview-stage--image {
   min-height: 220px;
-  background: rgba(6, 8, 7, 0.64);
+  background: #f8fafc;
 }
 
 .node-preview-stage--generated .free-image,
@@ -196,9 +191,10 @@
   width: 100%;
   height: 100%;
   min-height: 0;
-  border-radius: 16px;
+  border-radius: 12px;
   object-fit: contain;
 }
+
 
 .node-preview-stage .result-image-preview {
   display: grid;

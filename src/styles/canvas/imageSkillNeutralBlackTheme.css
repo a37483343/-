@@ -1,48 +1,51 @@
-/* Neutral-black operations theme: lime is reserved for selection, success, and primary actions. */
+/* Light Morandi operations theme */
 #root .image-ops-page--with-workspace-rail,
 #root .image-ops-page--with-workspace-rail > .image-skill-workbench,
 #root .image-skill-workbench {
-  --ops-lime: #b8f34a;
-  --ops-lime-strong: #c5ff52;
-  --ops-bg: #030403;
-  --ops-panel: #080a09;
-  --ops-panel-raised: #0e1110;
-  --ops-panel-soft: #151916;
-  --ops-border: #272d29;
-  --ops-border-soft: #1b1f1c;
-  --ops-text: #f1f4f2;
-  --ops-muted: #89938d;
-  --ops-dim: #626b66;
-  background: #030403 !important;
+  --ops-lime: #242831;
+  --ops-lime-strong: #18191b;
+  --ops-bg: #f5f6f8;
+  --ops-panel: rgba(255, 255, 255, 0.85);
+  --ops-panel-raised: #ffffff;
+  --ops-panel-soft: #f8fafc;
+  --ops-border: rgba(0, 0, 0, 0.08);
+  --ops-border-soft: rgba(0, 0, 0, 0.04);
+  --ops-text: #18191b;
+  --ops-muted: #5e6673;
+  --ops-dim: #8a94a4;
+  background: #f5f6f8 !important;
+  color: #18191b !important;
 }
 
 #root .image-skill-workbench .image-skill-workbench__chrome,
 #root .image-skill-workbench .image-skill-workbench__body {
-  background: #030403 !important;
+  background: #f5f6f8 !important;
 }
 
 #root .image-skill-workbench .image-skill-operations-header {
-  border-bottom-color: #272d29 !important;
-  background: rgba(3, 4, 3, .98) !important;
+  border-bottom-color: rgba(0, 0, 0, 0.08) !important;
+  background: rgba(255, 255, 255, 0.85) !important;
+  backdrop-filter: blur(20px) !important;
 }
 
 #root .image-skill-workbench .image-skill-operations-header :where(button, .image-skill-header-vision-model),
 #root .image-skill-workbench .image-skill-operations-status,
 #root .image-skill-workbench .image-skill-operations-footer {
-  border-color: #2b302d !important;
-  background: #0b0d0c !important;
-  box-shadow: none !important;
+  border-color: rgba(0, 0, 0, 0.08) !important;
+  background: #ffffff !important;
+  color: #18191b !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02) !important;
 }
 
 #root .image-skill-workbench .image-skill-return-canvas {
-  border-color: rgba(184, 243, 74, .58) !important;
-  color: #c8ef72 !important;
-  background: #0d100d !important;
+  border-color: rgba(0, 0, 0, 0.08) !important;
+  color: #18191b !important;
+  background: #ffffff !important;
 }
 
 #root .image-skill-workbench .image-skill-operations-header :where(button, .image-skill-header-vision-model):hover {
-  border-color: #46504a !important;
-  background: #151916 !important;
+  border-color: #242831 !important;
+  background: #f8fafc !important;
 }
 
 #root .image-skill-workbench :where(
@@ -51,9 +54,10 @@
   .image-skill-plan-board,
   .image-skill-results
 ) {
-  border-color: #272d29 !important;
-  background: #080a09 !important;
-  box-shadow: none !important;
+  border-color: rgba(0, 0, 0, 0.08) !important;
+  border-radius: 12px !important;
+  background: #ffffff !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02) !important;
 }
 
 #root .image-skill-workbench :where(
@@ -64,19 +68,21 @@
   .image-skill-plan-board__footer,
   .image-skill-reference-a-results__progress
 ) {
-  border-color: #272d29 !important;
-  background: #080a09 !important;
+  border-color: rgba(0, 0, 0, 0.06) !important;
+  background: #ffffff !important;
 }
+
 
 /* Skill navigation */
 #root .image-skill-workbench .image-skill-navigation__search {
-  border-color: #2b302d !important;
-  background: #0b0d0c !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 8px !important;
+  background: #ffffff !important;
   box-shadow: none !important;
 }
 
 #root .image-skill-workbench .image-skill-navigation__search input {
-  color: #e5eae7 !important;
+  color: #18191b !important;
   background: transparent !important;
 }
 
@@ -90,10 +96,10 @@
   margin: 10px 0 4px;
   padding: 9px 11px;
   text-align: left;
-  border: 1px solid #2a302c;
-  border-radius: 7px;
-  color: #dce3df;
-  background: #0e1110;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 8px;
+  color: #18191b;
+  background: #ffffff;
 }
 
 #root .image-skill-workbench .image-skill-navigation__free > span {
@@ -101,10 +107,10 @@
   height: 32px;
   display: grid;
   place-items: center;
-  border: 1px solid #3a423d;
+  border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 6px;
-  color: #aab4ae;
-  background: #151916;
+  color: #5e6673;
+  background: #f8fafc;
 }
 
 #root .image-skill-workbench .image-skill-navigation__free strong,
@@ -113,31 +119,30 @@
 }
 
 #root .image-skill-workbench .image-skill-navigation__free strong {
-  color: #e7eee9 !important;
+  color: #18191b !important;
   font-size: 13px;
   line-height: 18px;
 }
 
 #root .image-skill-workbench .image-skill-navigation__free small {
   margin-top: 1px;
-  color: #a5b2aa !important;
+  color: #5e6673 !important;
   font-size: 11px;
   line-height: 15px;
 }
 
 #root .image-skill-workbench .image-skill-navigation__free:hover {
-  border-color: #687569;
-  background: #131614;
+  border-color: rgba(36, 40, 49, 0.25);
+  background: #f8fafc;
 }
 
 #root .image-skill-workbench .image-skill-navigation__free.is-selected {
-  border-color: #b8f34a;
-  background: #10130f;
-  box-shadow: inset 3px 0 0 rgba(184, 243, 74, .76);
+  border-color: #242831;
+  background: #f1f3f5;
+  box-shadow: inset 3px 0 0 #242831;
 }
 
 #root .image-skill-workbench .image-skill-navigation__free.is-selected > span {
-  border-color: rgba(184, 243, 74, .62);
   color: #b8f34a;
   background: #131712;
 }
@@ -1469,33 +1474,34 @@
 
 #root .image-skill-workbench .image-skill-reference-a-result.is-selected,
 #root .image-skill-workbench .image-skill-reference-a-history__grid article.is-selected {
-  border-color: rgba(184, 243, 74, .7) !important;
-  background: #10130f !important;
+  border-color: #242831 !important;
+  background: #f1f3f5 !important;
 }
 
 #root .image-skill-workbench .image-skill-reference-a-result__media {
-  background: #050605 !important;
+  background: #f8fafc !important;
 }
 
 #root .image-skill-workbench :where(
   .image-skill-reference-a-queue__progress,
   .image-skill-reference-a-history__empty
 ) {
-  border-color: #2a302c !important;
-  background: #0b0d0c !important;
+  border-color: rgba(0, 0, 0, 0.08) !important;
+  background: #ffffff !important;
 }
 
 @media (max-width: 720px) {
   #root .image-skill-workbench .image-skill-workbench__mobile-tabs {
-    border-color: #272d29 !important;
-    background: #050605 !important;
+    border-color: rgba(0, 0, 0, 0.08) !important;
+    background: #ffffff !important;
   }
 
   #root .image-skill-workbench .image-skill-workbench__mobile-tabs button:not(.is-active) {
-    color: #89938d !important;
-    background: #0e1110 !important;
+    color: #5e6673 !important;
+    background: #f8fafc !important;
   }
 }
+
 
 /* Compute-credit wallet: stable figures and immediate spend feedback. */
 #root .image-skill-workbench .image-skill-operations-header__credits {

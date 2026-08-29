@@ -4,13 +4,16 @@ import {
   BookOpen,
   ChevronsLeftRight,
   Eraser,
+  LayoutGrid,
   Map as MapIcon,
   PanelTopClose,
   Play,
+  SearchCode,
   Square,
   TerminalSquare,
   Trash2,
   Upload,
+  Wand2,
 } from 'lucide-react';
 import { memo, type ReactNode } from 'react';
 import { useCanvasRenderDiagnostics } from '../../canvas/hooks/useCanvasRenderDiagnostics';
@@ -28,6 +31,8 @@ interface CanvasTopbarProps {
   knowledgePanelOpen: boolean;
   hasUnreadAnnouncement: boolean;
   compactTopbar: boolean;
+  layoutInspectorOpen?: boolean;
+  layoutIssueCount?: number;
   onRun: () => void;
   onStop: () => void;
   onImport: () => void;
@@ -40,6 +45,8 @@ interface CanvasTopbarProps {
   onToggleTopbarCompact: () => void;
   onOpenCodexAssistant: () => void;
   onOpenCanvasWorkspace?: () => void;
+  onAutoLayout?: () => void;
+  onToggleLayoutInspector?: () => void;
 }
 
 function CanvasToolButton({
@@ -71,6 +78,8 @@ export const CanvasTopbar = memo(function CanvasTopbar({
   knowledgePanelOpen,
   hasUnreadAnnouncement,
   compactTopbar,
+  layoutInspectorOpen,
+  layoutIssueCount,
   onRun,
   onStop,
   onImport,
@@ -83,6 +92,8 @@ export const CanvasTopbar = memo(function CanvasTopbar({
   onToggleTopbarCompact,
   onOpenCodexAssistant,
   onOpenCanvasWorkspace,
+  onAutoLayout,
+  onToggleLayoutInspector,
 }: CanvasTopbarProps) {
   const logCount = useWorkflowStore(selectWorkflowLogCount);
   useCanvasRenderDiagnostics('CanvasTopbar', {
@@ -124,6 +135,31 @@ export const CanvasTopbar = memo(function CanvasTopbar({
 
       <div className="canvas-topbar-center" data-testid="canvas-topbar-center-tools">
         <div className="canvas-topbar-toolstrip" role="toolbar" aria-label="画布工具">
+          <div className="canvas-topbar-toolgroup" role="group" aria-label="布局与整理">
+            {onAutoLayout ? (
+              <CanvasToolButton
+                className="canvas-tool-button--autolayout"
+                data-testid="canvas-topbar-tool-autolayout"
+                label="整理"
+                title="自动对齐与整理画布节点，消除重叠并理顺 Flow 流向"
+                onClick={onAutoLayout}
+              >
+                <Wand2 size={15} />
+              </CanvasToolButton>
+            ) : null}
+            {onToggleLayoutInspector ? (
+              <CanvasToolButton
+                className={`canvas-tool-button--inspector ${layoutInspectorOpen ? 'is-active' : ''} ${layoutIssueCount ? 'has-issues' : ''}`}
+                data-testid="canvas-topbar-tool-inspector"
+                label={layoutIssueCount ? `检查 ${layoutIssueCount}` : '检查'}
+                title={layoutInspectorOpen ? '关闭布局诊断' : `开启布局诊断${layoutIssueCount ? `（检测到 ${layoutIssueCount} 项待优化）` : ''}`}
+                active={layoutInspectorOpen}
+                onClick={onToggleLayoutInspector}
+              >
+                <SearchCode size={15} />
+              </CanvasToolButton>
+            ) : null}
+          </div>
           <div className="canvas-topbar-toolgroup" role="group" aria-label="文件与维护">
             <CanvasToolButton className="canvas-tool-button--import" data-testid="canvas-topbar-tool-import" label="导入" title="导入画布 JSON" onClick={onImport}>
               <Upload size={15} />
@@ -163,10 +199,10 @@ export const CanvasTopbar = memo(function CanvasTopbar({
             </CanvasToolButton>
           </div>
         </div>
-        <AgentEngineControl onCodexSelected={onOpenCodexAssistant} />
       </div>
 
       <div className="canvas-topbar-actions" aria-label="画布工具栏">
+        <AgentEngineControl onCodexSelected={onOpenCodexAssistant} />
         <div className="canvas-topbar-group canvas-topbar-group--run" aria-label="运行">
           <CanvasToolButton className="canvas-tool-button--run" data-testid="canvas-topbar-run" label="运行" title="运行选中节点" variant="primary" onClick={onRun}>
             <Play size={15} />

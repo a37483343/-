@@ -26,7 +26,6 @@ import type { CanvasNodeType, CanvasPanMode, CanvasPrefs } from '../../types';
 import { useCanvasRenderDiagnostics } from '../../canvas/hooks/useCanvasRenderDiagnostics';
 import { CanvasButton, CanvasIconButton, CanvasPanel } from './ui';
 import { CanvasPanSettingsControl } from './CanvasPanSettingsControl';
-import { CanvasViewportUtilityBar } from './CanvasViewportUtilityBar';
 
 type AlignMode = 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom' | 'distributeX' | 'distributeY' | 'grid';
 
@@ -245,15 +244,6 @@ export const CanvasHud = memo(function CanvasHud({
           </label>
         </CanvasPanel>
       </div>
-
-      <CanvasViewportUtilityBar
-        canCopy={selectedNodes.length > 0}
-        minimapVisible={canvasPrefs.showMinimap}
-        onUndo={onUndoCanvas}
-        onCopy={onCopySelection}
-        onToggleMinimap={() => onUpdateCanvasPrefs({ showMinimap: !canvasPrefs.showMinimap })}
-        onFit={onResetViewport}
-      />
 
       {spacePanModeEnabled && spacePanActive ? (
         <CanvasPanel className="canvas-space-pan-cue canvas-float canvas-hud-panel" data-canvas-surface="space-pan-cue" aria-live="polite">

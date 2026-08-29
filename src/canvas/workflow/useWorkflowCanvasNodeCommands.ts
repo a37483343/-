@@ -31,6 +31,7 @@ import {
   DROPPED_IMAGE_NODE_GAP,
 } from './workflowCanvasConstants';
 import { createAlignedNodePatches, type AlignMode } from './workflowCanvasAlignment';
+import { calculateAutoLayout } from '../layout/canvasAutoLayout';
 
 export type { AlignMode };
 
@@ -63,6 +64,8 @@ interface UseWorkflowCanvasNodeCommandsOptions {
   closeCreateMenu: () => void;
   closeConnectionActionMenu: () => void;
   pushToast: PushToast;
+  allNodes?: CanvasNodeData[];
+  allEdges?: CanvasEdgeData[];
 }
 
 const DEFAULT_CREATE_POSITION: CanvasPoint = { x: 140, y: 140 };
@@ -130,6 +133,8 @@ export function useWorkflowCanvasNodeCommands({
   closeCreateMenu,
   closeConnectionActionMenu,
   pushToast,
+  allNodes = [],
+  allEdges = [],
 }: UseWorkflowCanvasNodeCommandsOptions) {
   const defaultPosition = useCallback(
     () => defaultMenuPosition ?? DEFAULT_CREATE_POSITION,
@@ -424,6 +429,29 @@ export function useWorkflowCanvasNodeCommands({
     }
   }, [selectedBounds, selectedNodes, updateCanvasNodesBatch]);
 
+  const autoLayoutCanvas = useCallback(() => {
+    const targetNodes = selectedNodes.length > 1 ? selectedNodes : allNodes;
+    if (targetNodes.length <= 1) {
+      pushToast({ tone: 'info', title: '画布节点较少，无需额外整理' });
+      return;
+    }
+
+    const calculatedPositions = calculateAutoLayout(targetNodes, allEdges);
+    if (!calculatedPositions.length) return;
+
+    const patches = calculatedPositions.map((pos) => ({
+      id: pos.id,
+      patch: { position: { x: pos.x, y: pos.y } },
+    }));
+
+    updateCanvasNodesBatch(patches);
+    pushToast({
+      tone: 'success',
+      title: '已完成画布自动整理',
+      detail: `已优化重排 ${patches.length} 个节点，消解重叠并理顺流向。`,
+    });
+  }, [allEdges, allNodes, selectedNodes, updateCanvasNodesBatch, pushToast]);
+
   return {
     addNode,
     addImageFile,
@@ -436,5 +464,6 @@ export function useWorkflowCanvasNodeCommands({
     importCanvasFile,
     clearCanvas,
     alignSelectedNodes,
+    autoLayoutCanvas,
   };
 }

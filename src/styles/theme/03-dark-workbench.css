@@ -43,80 +43,82 @@ input,
 select,
 textarea {
   color: var(--text-main);
-  background: rgba(3, 9, 6, 0.86);
+  background: #ffffff;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
 }
 
 input:focus,
 select:focus,
 textarea:focus {
-  border-color: var(--green-main);
-  box-shadow: 0 0 0 3px var(--green-soft);
+  border-color: #242831;
+  box-shadow: 0 0 0 3px rgba(36, 40, 49, 0.1);
 }
 
 .primary-button,
 .tab-button.is-active {
-  border-color: rgba(216, 255, 95, 0.72);
-  color: #03190d;
-  background: linear-gradient(180deg, #9cf6bf, var(--green-main));
+  border: 0;
+  color: #ffffff;
+  background: #242831;
 }
 
 .free-node.is-running {
-  border-color: rgba(245, 197, 66, 0.72);
+  border-color: #9c7738;
   box-shadow:
-    0 24px 80px rgba(0, 0, 0, 0.54),
-    0 0 0 1px rgba(245, 197, 66, 0.22),
-    0 0 32px rgba(245, 197, 66, 0.16);
+    0 1px 3px rgba(0, 0, 0, 0.02),
+    0 16px 48px -8px rgba(0, 0, 0, 0.08),
+    0 0 0 1px rgba(156, 119, 56, 0.3);
 }
 
 .free-node.is-success {
-  border-color: rgba(216, 255, 95, 0.74);
+  border-color: #4a6b5d;
   box-shadow:
-    0 24px 80px rgba(0, 0, 0, 0.54),
-    0 0 0 1px rgba(216, 255, 95, 0.24),
-    0 0 32px rgba(216, 255, 95, 0.18);
+    0 1px 3px rgba(0, 0, 0, 0.02),
+    0 16px 48px -8px rgba(0, 0, 0, 0.08),
+    0 0 0 1px rgba(74, 107, 93, 0.3);
 }
 
 .free-node.is-error {
-  border-color: rgba(255, 93, 93, 0.76);
+  border-color: #9e5854;
   box-shadow:
-    0 24px 80px rgba(0, 0, 0, 0.54),
-    0 0 0 1px rgba(255, 93, 93, 0.2),
-    0 0 32px rgba(255, 93, 93, 0.14);
+    0 1px 3px rgba(0, 0, 0, 0.02),
+    0 16px 48px -8px rgba(0, 0, 0, 0.08),
+    0 0 0 1px rgba(158, 88, 84, 0.3);
 }
 
 .connection-handle:hover,
 .connection-handle:focus-visible {
-  border-color: var(--green-main);
-  color: #03190d;
-  background: var(--green-main);
+  border-color: #ffffff;
+  color: #ffffff;
+  background: #242831;
   box-shadow:
-    0 0 0 4px rgba(216, 255, 95, 0.14),
-    0 16px 38px rgba(0, 0, 0, 0.48);
+    0 0 0 4px rgba(36, 40, 49, 0.15),
+    0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
 .canvas-node-status-dot {
   flex: 0 0 auto;
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
   margin-left: 2px;
-  border-radius: 16px;
-  background: #718075;
+  border-radius: 50%;
+  background: #8a94a4;
 }
 
 .canvas-node-status-dot--running {
   background: var(--yellow-main);
-  box-shadow: 0 0 18px rgba(245, 197, 66, 0.72);
+  box-shadow: 0 0 10px rgba(156, 119, 56, 0.5);
   animation: status-pulse 1s ease-in-out infinite;
 }
 
 .canvas-node-status-dot--success {
   background: var(--green-main);
-  box-shadow: 0 0 18px rgba(216, 255, 95, 0.72);
+  box-shadow: 0 0 10px rgba(74, 107, 93, 0.5);
 }
 
 .canvas-node-status-dot--error {
   background: var(--red-main);
-  box-shadow: 0 0 18px rgba(255, 93, 93, 0.72);
+  box-shadow: 0 0 10px rgba(158, 88, 84, 0.5);
 }
 
 .canvas-stage,
@@ -126,13 +128,11 @@ textarea:focus {
 }
 
 .canvas-stage .free-canvas {
-  background:
-    linear-gradient(rgba(216, 255, 95, 0.055) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(216, 255, 95, 0.04) 1px, transparent 1px),
-    radial-gradient(circle at 50% 42%, rgba(216, 255, 95, 0.08), transparent 46rem),
-    var(--bg-main);
-  background-size: 44px 44px, 44px 44px, auto, auto;
+  background-image: radial-gradient(circle, rgba(60, 68, 80, 0.18) 1.2px, transparent 1.3px);
+  background-size: 24px 24px;
+  background-color: var(--bg-main);
 }
+
 
 @keyframes status-pulse {
   0%,

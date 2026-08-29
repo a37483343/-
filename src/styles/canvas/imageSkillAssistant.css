@@ -3,10 +3,11 @@
   gap: 10px;
   margin: 0 12px 12px;
   padding: 12px;
-  border: 1px solid #344139;
-  border-radius: 6px;
-  background: #0d1410;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 12px;
+  background: #ffffff;
 }
+
 
 .image-skill-assistant__header,
 .image-skill-assistant__header > div,

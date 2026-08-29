@@ -480,11 +480,9 @@ html[data-canvas-theme="dark"] .workflow-canvas.workflow-canvas .node-position.i
 /* The drag-selection marquee is canvas affordance, not a floating panel. */
 .workflow-canvas .canvas-selection-box {
   border-radius: 0 !important;
-  border-color: rgba(98, 201, 160, 0.78) !important;
-  background: rgba(98, 201, 160, 0.09) !important;
-  box-shadow:
-    inset 0 0 0 1px rgba(199, 255, 221, 0.1),
-    0 0 0 1px rgba(0, 0, 0, 0.12) !important;
+  border: 1px solid rgba(36, 40, 49, 0.45) !important;
+  background: rgba(36, 40, 49, 0.05) !important;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6) !important;
   filter: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
@@ -1032,13 +1030,14 @@ html[data-canvas-theme="dark"] .workflow-canvas.workflow-canvas .node-position.i
   max-height: min(360px, calc(100vh - 160px)) !important;
   padding: 6px !important;
   overflow: auto !important;
-  border: 1px solid rgba(236, 240, 238, 0.14) !important;
-  border-radius: 16px !important;
-  background:
-    linear-gradient(180deg, rgba(34, 38, 38, 0.98), rgba(18, 21, 21, 0.98)) !important;
+  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border-radius: 12px !important;
+  background: rgba(255, 255, 255, 0.96) !important;
+  backdrop-filter: blur(24px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
   box-shadow:
-    0 18px 42px rgba(0, 0, 0, 0.46),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+    0 1px 3px rgba(0, 0, 0, 0.02),
+    0 20px 52px -8px rgba(0, 0, 0, 0.1) !important;
 }
 
 .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-menu button {
@@ -1048,22 +1047,24 @@ html[data-canvas-theme="dark"] .workflow-canvas.workflow-canvas .node-position.i
   gap: 8px !important;
   min-height: 44px !important;
   border: 1px solid transparent !important;
-  border-radius: 16px !important;
+  border-radius: 8px !important;
   padding: 8px 10px !important;
-  color: rgba(241, 246, 244, 0.9) !important;
+  color: #18191b !important;
   background: transparent !important;
+  cursor: pointer !important;
+  transition: background-color 140ms ease, border-color 140ms ease;
 }
 
 .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-menu button:hover,
 .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-menu button:focus-visible {
-  border-color: rgba(236, 240, 238, 0.12) !important;
-  background: rgba(255, 255, 255, 0.07) !important;
+  border-color: rgba(0, 0, 0, 0.08) !important;
+  background: #f1f3f5 !important;
 }
 
 .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-menu button.is-selected {
-  border-color: rgba(136, 255, 174, 0.28) !important;
-  color: #ffffff !important;
-  background: rgba(136, 255, 174, 0.12) !important;
+  border: 1px solid rgba(36, 40, 49, 0.25) !important;
+  color: #18191b !important;
+  background: #f8fafc !important;
 }
 
 .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-option-text {
@@ -1073,14 +1074,15 @@ html[data-canvas-theme="dark"] .workflow-canvas.workflow-canvas .node-position.i
 
 .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-option-text strong {
   font-size: 12px !important;
-  font-weight: 780 !important;
+  font-weight: 600 !important;
   line-height: 1.15 !important;
+  color: #18191b !important;
 }
 
 .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-option-text small {
-  color: rgba(209, 221, 216, 0.62) !important;
+  color: #5e6673 !important;
   font-size: 11px !important;
-  font-weight: 620 !important;
+  font-weight: 400 !important;
   line-height: 1.2 !important;
 }
 
@@ -1088,8 +1090,9 @@ html[data-canvas-theme="dark"] .workflow-canvas.workflow-canvas .node-position.i
   justify-self: center !important;
   width: 15px !important;
   height: 15px !important;
-  color: rgba(136, 255, 174, 0.92) !important;
+  color: #4a6b5d !important;
 }
+
 
 /* Correction: the model picker wrapper is a container, not a three-column control. */
 .workflow-canvas .canvas-node.generator-node:is(.is-selected, .selected) .node-dock-expand,
