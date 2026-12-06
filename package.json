@@ -1,5 +1,5 @@
 {
-  "name": "dark-ai-workflow-canvas",
+  "name": "chaowan-flow-ai-canvas",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -105,20 +105,20 @@
     "tsx": "^4.23.8",
     "vitest": "^4.1.10"
   },
-  "description": "这是一个 React + TypeScript + Vite 项目，用于在本地运行牛肉丸AI画布创作工作台。",
+  "description": "这是一个 React + TypeScript + Vite 项目，用于运行潮丸 Flow AI 画布创作工作台。",
   "main": "index.js",
   "directories": {
     "doc": "docs"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/a37483343/-.git"
+    "url": "git+https://github.com/a37483343/chaowan-flow-ai-canvas.git"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "bugs": {
-    "url": "https://github.com/a37483343/-/issues"
+    "url": "https://github.com/a37483343/chaowan-flow-ai-canvas/issues"
   },
-  "homepage": "https://github.com/a37483343/-#readme"
+  "homepage": "https://github.com/a37483343/chaowan-flow-ai-canvas#readme"
 }
