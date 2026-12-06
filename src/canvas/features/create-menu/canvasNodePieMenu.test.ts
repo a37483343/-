@@ -61,7 +61,7 @@ describe('canvas node pie menu geometry', () => {
 
 describe('canvas node pie menu search', () => {
   it('matches Chinese labels and aliases', () => {
-    expect(searchCanvasNodePieActions('机位').map((action) => action.id)).toContain('shotblock');
+    expect(searchCanvasNodePieActions('批次').map((action) => action.id)).toContain('loop');
     expect(searchCanvasNodePieActions('电商').map((action) => action.id)).toContain('ecommerce-poster');
   });
 

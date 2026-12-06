@@ -275,30 +275,15 @@ export const GeneratedHistoryPanel = memo(function GeneratedHistoryPanel({
     }
   };
 
+  if (!panelOpen) return null;
+
   return (
     <>
-      <div
-        className="canvas-history-rail"
+      <aside
+        className="generated-history-panel"
         onPointerDown={stopCanvasPointer}
         onWheel={stopCanvasWheel}
       >
-        <button
-          className={`canvas-history-rail-button ${panelOpen ? 'is-active' : ''}`}
-          type="button"
-          title="历史记录"
-          aria-label="历史记录"
-          onClick={() => setPanelOpen(!panelOpen)}
-        >
-          <Clock3 size={18} />
-        </button>
-      </div>
-
-      {panelOpen ? (
-        <aside
-          className="generated-history-panel"
-          onPointerDown={stopCanvasPointer}
-          onWheel={stopCanvasWheel}
-        >
           <header className="generated-history-header">
             <div>
               <span>HISTORY</span>
@@ -381,7 +366,6 @@ export const GeneratedHistoryPanel = memo(function GeneratedHistoryPanel({
             )}
           </div>
         </aside>
-      ) : null}
 
       {previewItem ? (
         <div

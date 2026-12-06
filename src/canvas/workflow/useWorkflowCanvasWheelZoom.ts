@@ -14,7 +14,12 @@ interface UseWorkflowCanvasWheelZoomOptions {
     screenPoint: CanvasPoint,
     options?: { persist?: boolean; syncRaster?: boolean; syncGrid?: boolean },
   ) => void;
+  applyViewport?: (
+    viewport: CanvasViewport,
+    options?: { persist?: boolean; syncRaster?: boolean; syncGrid?: boolean },
+  ) => void;
   beginViewportZoomInteraction: () => void;
+  beginViewportPanInteraction?: () => void;
   scheduleInteractionCommit: (delay?: number) => void;
 }
 
@@ -23,16 +28,20 @@ export function useWorkflowCanvasWheelZoom({
   viewportRef,
   toCanvasScreen,
   zoomViewportAtScreenPoint,
+  applyViewport,
   beginViewportZoomInteraction,
+  beginViewportPanInteraction,
   scheduleInteractionCommit,
 }: UseWorkflowCanvasWheelZoomOptions) {
-  const frameRef = useRef<number | null>(null);
-  const pendingRef = useRef<{ delta: number; screenPoint: CanvasPoint } | null>(null);
+  const zoomFrameRef = useRef<number | null>(null);
+  const panFrameRef = useRef<number | null>(null);
+  const pendingZoomRef = useRef<{ delta: number; screenPoint: CanvasPoint } | null>(null);
+  const pendingPanRef = useRef<{ deltaX: number; deltaY: number } | null>(null);
 
   const flushWheelZoom = useStableEvent(() => {
-    frameRef.current = null;
-    const pending = pendingRef.current;
-    pendingRef.current = null;
+    zoomFrameRef.current = null;
+    const pending = pendingZoomRef.current;
+    pendingZoomRef.current = null;
     if (!pending) {
       return;
     }
@@ -44,21 +53,63 @@ export function useWorkflowCanvasWheelZoom({
     });
   });
 
-  const handleWheelZoom = useStableEvent((event: WheelEvent) => {
+  const flushWheelPan = useStableEvent(() => {
+    panFrameRef.current = null;
+    const pending = pendingPanRef.current;
+    pendingPanRef.current = null;
+    if (!pending || !applyViewport) {
+      return;
+    }
+    const current = viewportRef.current;
+    const nextViewport: CanvasViewport = {
+      ...current,
+      x: Math.round(current.x - pending.deltaX),
+      y: Math.round(current.y - pending.deltaY),
+    };
+    applyViewport(nextViewport, {
+      persist: false,
+      syncRaster: true,
+      syncGrid: false,
+    });
+  });
+
+  const handleWheel = useStableEvent((event: WheelEvent) => {
     if (event.target && isInteractiveCanvasTarget(event.target)) {
       return;
     }
     event.preventDefault();
+
+    const isPinchOrCtrl = event.ctrlKey || event.metaKey;
     const screenPoint = toCanvasScreen(event.clientX, event.clientY);
-    const normalizedDelta = normalizeWheelDelta(event);
-    pendingRef.current = {
-      delta: (pendingRef.current?.delta ?? 0) + normalizedDelta,
-      screenPoint,
+
+    // Trackpad Pinch-to-zoom OR Ctrl + Wheel -> Zoom centered on cursor
+    if (isPinchOrCtrl || !applyViewport) {
+      const normalizedDelta = normalizeWheelDelta(event);
+      pendingZoomRef.current = {
+        delta: (pendingZoomRef.current?.delta ?? 0) + normalizedDelta,
+        screenPoint,
+      };
+      if (zoomFrameRef.current === null) {
+        zoomFrameRef.current = window.requestAnimationFrame(flushWheelZoom);
+        beginViewportZoomInteraction();
+        scheduleInteractionCommit(220);
+      }
+      return;
+    }
+
+    // Trackpad Two-Finger Pan OR Shift + Wheel Horizontal Pan OR Standard Scroll Pan
+    const rawDeltaX = event.shiftKey ? event.deltaY : event.deltaX;
+    const rawDeltaY = event.shiftKey ? 0 : event.deltaY;
+
+    pendingPanRef.current = {
+      deltaX: (pendingPanRef.current?.deltaX ?? 0) + rawDeltaX,
+      deltaY: (pendingPanRef.current?.deltaY ?? 0) + rawDeltaY,
     };
-    if (frameRef.current === null) {
-      frameRef.current = window.requestAnimationFrame(flushWheelZoom);
-      beginViewportZoomInteraction();
-      scheduleInteractionCommit(220);
+
+    if (panFrameRef.current === null) {
+      panFrameRef.current = window.requestAnimationFrame(flushWheelPan);
+      beginViewportPanInteraction?.();
+      scheduleInteractionCommit(180);
     }
   });
 
@@ -68,16 +119,21 @@ export function useWorkflowCanvasWheelZoom({
       return undefined;
     }
 
-    element.addEventListener('wheel', handleWheelZoom, { passive: false });
+    element.addEventListener('wheel', handleWheel, { passive: false });
     return () => {
-      element.removeEventListener('wheel', handleWheelZoom);
-      if (frameRef.current !== null) {
-        window.cancelAnimationFrame(frameRef.current);
-        frameRef.current = null;
+      element.removeEventListener('wheel', handleWheel);
+      if (zoomFrameRef.current !== null) {
+        window.cancelAnimationFrame(zoomFrameRef.current);
+        zoomFrameRef.current = null;
       }
-      pendingRef.current = null;
+      if (panFrameRef.current !== null) {
+        window.cancelAnimationFrame(panFrameRef.current);
+        panFrameRef.current = null;
+      }
+      pendingZoomRef.current = null;
+      pendingPanRef.current = null;
     };
-  }, [canvasRef, flushWheelZoom, handleWheelZoom]);
+  }, [canvasRef, flushWheelPan, flushWheelZoom, handleWheel]);
 
-  return handleWheelZoom;
+  return handleWheel;
 }

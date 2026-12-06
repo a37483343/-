@@ -134,14 +134,14 @@
 /* Minimap readability */
 .workflow-canvas .canvas-minimap-stage {
   border-color: rgba(0, 0, 0, 0.08) !important;
-  background: #f8fafc !important;
+  background: var(--surface-hover, #1C222E) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
 }
 
 .workflow-canvas .canvas-minimap-viewport {
-  border: 1.5px solid #242831 !important;
-  background: rgba(36, 40, 49, 0.08) !important;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.8) !important;
+  border: 1.5px solid var(--accent-ai, #4ADE80) !important;
+  background: rgba(74, 222, 128, 0.15) !important;
+  box-shadow: none !important;
 }
 
 
@@ -204,11 +204,11 @@
   place-items: stretch !important;
   border: 1px solid rgba(0, 0, 0, 0.08) !important;
   border-radius: 18px !important;
-  background: rgba(255, 255, 255, 0.88) !important;
+  background: rgba(17, 20, 27, 0.94) !important;
   backdrop-filter: blur(24px) saturate(160%) !important;
   -webkit-backdrop-filter: blur(24px) saturate(160%) !important;
-  box-shadow: 0 10px 30px -4px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
-  color: #18191b !important;
+  box-shadow: 0 10px 30px -4px rgba(0, 0, 0, 0.5) !important;
+  color: var(--text-primary, #F5F7FA) !important;
 }
 
 .workflow-canvas .ai-assistant-sidebar.is-collapsed .ai-assistant-header {

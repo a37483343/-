@@ -1,12 +1,19 @@
 import {
+  Check,
   ChevronLeft,
   ChevronRight,
   Clapperboard,
+  GitFork,
   Image as ImageIcon,
+  LayoutGrid,
+  Link,
   Loader2,
+  Palette,
   Paperclip,
+  Rocket,
   Send,
   Sparkles,
+  Stethoscope,
   SunMedium,
   TerminalSquare,
   Trash2,
@@ -74,6 +81,9 @@ import { AssistantComposer } from './ai-assistant/AssistantComposer';
 import { AssistantImagePool, dragAssistantAttachment } from './ai-assistant/AssistantImagePool';
 import { AssistantMascot, type AssistantMascotExpression } from './ai-assistant/AssistantMascot';
 import { AssistantMessageList } from './ai-assistant/AssistantMessageList';
+import { AiThinkingTimeline, type TimelineStep } from './ai-assistant/AiThinkingTimeline';
+import { AiCommandBar } from './ai-assistant/AiCommandBar';
+import { useCanvasDataStore } from '../stores/canvasDataStore';
 import { CodexSidecarPanel } from './CodexSidecarPanel';
 import { imageModelDisplayLabel } from './canvas/nodes/shared/providerModelOptions';
 import { GlassButton } from './ui/GlassButton';
@@ -463,58 +473,38 @@ export const AIAssistantSidebar = memo(function AIAssistantSidebar({
         <div className="ai-assistant-header__brand">
           {codexMode ? (
             <span className={`codex-assistant-header-icon is-${codexStatus}`} aria-hidden="true">
-              <TerminalSquare size={collapsed ? 18 : 22} />
+              <TerminalSquare size={collapsed ? 18 : 20} />
             </span>
           ) : (
             <AssistantMascot
               active={assistantBusy}
               className="ai-assistant-header__mascot"
               expression={mascotExpression}
-              size={collapsed ? 30 : 38}
+              size={collapsed ? 28 : 34}
             />
           )}
           <div className="ai-assistant-header__copy">
-            <p className="eyebrow">{codexMode ? 'CODEX 连接器' : 'AI 助手'}</p>
-            {codexMode ? (
-              <div className="codex-header-title-row">
-                <strong>Codex</strong>
-                {!collapsed ? (
-                  <div
-                    className={`codex-header-status-chip is-${codexHeaderTone}`}
-                    title={codexConnectionLabel(codexStatus)}
-                    aria-label={codexConnectionLabel(codexStatus)}
-                  >
-                    <i aria-hidden="true" />
-                    <b>{codexHeaderStatusLabel(codexStatus)}</b>
-                    <em>{codexHeaderStatusDetail(codexStatus)}</em>
-                  </div>
-                ) : null}
-              </div>
-            ) : (
-              <strong>AI 助手</strong>
-            )}
-            {!collapsed && !codexMode ? (
-              <div className="ai-assistant-header__meta">
+            <div className="ai-assistant-header__title-row">
+              <strong>{codexMode ? 'Codex' : 'AI Copilot'}</strong>
+              {!collapsed && !codexMode ? (
                 <span className="ai-assistant-header__runtime-model" title={activeTextModelTitle}>
-                  配置 {activeTextModelLabel}
+                  <i className="ai-assistant-model-dot" aria-hidden="true" />
+                  {activeTextModelLabel}
                 </span>
-                {assistantResponseModel ? (
-                  <>
-                    <span className="ai-assistant-header__meta-divider" aria-hidden="true">·</span>
-                    <span
-                      className={`ai-assistant-header__response-model ${responseModelMismatch ? 'is-mismatch' : 'is-match'}`}
-                      title={activeTextModelTitle}
-                    >
-                      上游 {assistantResponseModel}
-                    </span>
-                  </>
-                ) : null}
-              </div>
-            ) : null}
+              ) : null}
+            </div>
             {!collapsed && !codexMode ? (
-              <span className="ai-assistant-header__selection">
-                {selectedCount ? `${selectedCount} 个选中节点` : '未选中节点'}
-              </span>
+              <div className="ai-assistant-header__selection">
+                {selectedCount ? (
+                  <span className="ai-assistant-header__context-badge is-selected">
+                    Working on: {selectedNodes.length === 1 ? (selectedNodes[0].title || selectedNodes[0].type) : `${selectedCount} 节点工作流`}
+                  </span>
+                ) : (
+                  <span className="ai-assistant-header__context-badge is-global">
+                    🌐 全局画布工作区
+                  </span>
+                )}
+              </div>
             ) : null}
           </div>
         </div>
@@ -595,6 +585,73 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
   const canFinalizeRequirement = Boolean((messages.length || currentComposerText.trim() || attachments.length || selectedNodes.length) && !loadingAction);
   const selectedMetaInstructionCount = selectedNodes.filter((node) => isMetaInstructionNodeType(node.type)).length;
   const firstSelectedMetaInstructionNode = selectedNodes.find((node) => isMetaInstructionNodeType(node.type));
+  const canvasNodes = useCanvasDataStore((state) => state.nodes);
+
+  const isSingleImageSelected = selectedNodes.length === 1 && (
+    selectedNodes[0].type === 'ecommerce-poster' ||
+    selectedNodes[0].type === 'media-prompt' ||
+    Boolean(
+      selectedNodes[0].assetId ||
+      selectedNodes[0].referencedAssetIds?.length ||
+      selectedNodes[0].outputAssetIds?.length ||
+      selectedNodes[0].metaInstructionState
+    )
+  );
+  const isWorkflowSelected = selectedNodes.length > 1;
+  const isGlobalCanvas = selectedNodes.length === 0;
+
+  const thinkingSteps = useMemo<TimelineStep[]>(() => {
+    if (!loadingAction) {
+      return [];
+    }
+    const isTextOptimization = loadingAction === 'optimize-prompt';
+    const isFinalizing = loadingAction === 'finalize-requirement';
+    const isCoCreate = loadingAction === 'co-create-brief';
+    const isScript = loadingAction === 'write-script';
+
+    return [
+      {
+        id: 'step-1',
+        label: '解析空间画布上下文与节点拓扑',
+        status: 'done',
+        detail: selectedNodes.length > 0 ? `已装载 ${selectedNodes.length} 个选中节点的属性与连线` : '已装载全局画布与资产上下文',
+      },
+      {
+        id: 'step-2',
+        label: isTextOptimization
+          ? '提取核心视觉主体与风格修饰'
+          : isFinalizing
+          ? '汇总历史共识与提取产品规格'
+          : isCoCreate
+          ? '结合多模态参考图与创作意图对齐'
+          : isScript
+          ? '规划分镜镜头与视觉节奏'
+          : '多模态视觉模型推理与生成',
+        status: 'active',
+        detail: '正在执行高阶提示词编排与语义约束',
+      },
+      {
+        id: 'step-3',
+        label: isTextOptimization
+          ? '扩充构图细节、丁达尔光影与负向词'
+          : isFinalizing
+          ? '生成标准通用指令卡片'
+          : '调度下游生成任务与格式化输出',
+        status: 'pending',
+        detail: '等待模型返回最终执行结果',
+      },
+    ];
+  }, [loadingAction, selectedNodes.length]);
+
+  const activeTaskTitle = loadingAction === 'optimize-prompt'
+    ? '正在智能优化提示词与构图...'
+    : loadingAction === 'finalize-requirement'
+    ? '正在整理最终需求卡片...'
+    : loadingAction === 'co-create-brief'
+    ? '正在与您共创需求灵感...'
+    : loadingAction === 'write-script'
+    ? '正在编排剧本分镜...'
+    : 'AI 思考与编排中...';
   const imageModelChoices = useMemo<ImageModelChoice[]>(() => {
     const geminiProvider = imageProviders.find((provider) => provider.type === 'gemini');
     const geminiFlashModel = preferredGeminiImageModel(geminiProvider, 'flash', 'nanobanana2');
@@ -1071,14 +1128,17 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
     });
   }
 
-  async function sendChat() {
-    if (!canSend) {
+  async function sendChatWithContent(overrideContent?: string) {
+    if (loadingAction) {
       return;
     }
 
     const currentAttachments = attachments;
     const mentions = currentMentions;
-    const content = currentComposerText.trim() || (mentions.length ? '请根据我 @ 的图片执行任务。' : '请分析我上传的图片。');
+    const content = (overrideContent ?? currentComposerText).trim() || (mentions.length ? '请根据我 @ 的图片执行任务。' : '请分析我上传的图片。');
+    if (!content && !currentAttachments.length) {
+      return;
+    }
     appendMessage({ role: 'user', content, attachments: currentAttachments, imageMentions: mentions });
     setComposerParts([]);
     setDraftText('');
@@ -1096,6 +1156,72 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
       }),
       { images: assistantLlmImages({ attachments: currentAttachments, mentions }) },
     );
+  }
+
+  async function sendChat() {
+    return sendChatWithContent();
+  }
+
+  async function handleOptimizePromptForNode() {
+    const nodePrompt = selectedNodes[0]?.prompt || selectedNodes[0]?.textOutput || '';
+    if (nodePrompt && !currentComposerText.trim()) {
+      setComposerFromText(nodePrompt);
+    }
+    void optimizePrompt();
+  }
+
+  async function handleGenerateVariations() {
+    if (loadingAction) return;
+    const targetTitle = selectedNodes[0]?.title || selectedNodes[0]?.type || '当前画面';
+    const prompt = `请基于【${targetTitle}】的画面核心主体与构图风格，构思 4 组不同视角的衍生变体方案，并给出中英文生图 Prompt 与推荐参数建议。`;
+    void sendChatWithContent(prompt);
+  }
+
+  async function handleEnhanceDetails() {
+    if (loadingAction) return;
+    const targetTitle = selectedNodes[0]?.title || selectedNodes[0]?.type || '当前画面';
+    const prompt = `请为【${targetTitle}】的画面增强细节与材质纹理，补充微距特写、丁达尔光影、8k 高保真细节修饰词与负向提示词。`;
+    void sendChatWithContent(prompt);
+  }
+
+  async function handleAdjustStyle() {
+    if (loadingAction) return;
+    const targetTitle = selectedNodes[0]?.title || selectedNodes[0]?.type || '当前画面';
+    const prompt = `请为【${targetTitle}】规划 3 种极具艺术感染力的视觉风格方案（如电影胶片颗粒感、赛博朋克霓虹光影、大师极简侘寂风），并列出风格转化的核心关键词。`;
+    void sendChatWithContent(prompt);
+  }
+
+  async function handleAutoWireWorkflow() {
+    if (loadingAction) return;
+    const nodeNames = selectedNodes.map(n => n.title || n.type).join('、');
+    const prompt = `请分析当前选中的 ${selectedNodes.length} 个节点（${nodeNames}），建议最优的输入输出端口连线方案，确保上游提示词与图片资产能够正确传递给下游生图或预览节点。`;
+    void sendChatWithContent(prompt);
+  }
+
+  async function handleCheckWorkflowErrors() {
+    if (loadingAction) return;
+    const nodeNames = selectedNodes.map(n => n.title || n.type).join('、');
+    const prompt = `请深度体检选中的 ${selectedNodes.length} 个节点（${nodeNames}）：检查各节点参数是否缺失、分辨率/宽高比是否兼容、是否存在断流或未连接的必须端口。`;
+    void sendChatWithContent(prompt);
+  }
+
+  async function handleOptimizeWorkflowTopology() {
+    if (loadingAction) return;
+    const prompt = `请对当前选中的多节点工作流进行系统重构与优化：提升生成管线执行效率、规范节点命名与排版层次，并减少不必要的中间冗余分支。`;
+    void sendChatWithContent(prompt);
+  }
+
+  async function handleCreateConceptWorkflow() {
+    if (loadingAction) return;
+    const prompt = `请为当前画布构思一个端到端的 AI 原生创意工作流：包含“灵感生成 -> 视觉参考 -> 提示词编排 -> 批量生图 -> 风格精修”的完整节点链条与参数建议。`;
+    void sendChatWithContent(prompt);
+  }
+
+  async function handleAutoLayoutSuggestion() {
+    if (loadingAction) return;
+    const totalNodes = canvasNodes.length;
+    const prompt = `当前画布共有 ${totalNodes} 个节点，请提供一份清晰的网格拓扑排版方案与空间分区规则（如输入层、模型层、输出层），以保持工作流整洁可读。`;
+    void sendChatWithContent(prompt);
   }
 
   async function coCreateMetaInstructionBrief() {
@@ -1398,29 +1524,200 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
 
   return (
     <>
-          <div className="ai-assistant-controls">
-          <div className="ai-assistant-toolbar">
-            <GlassButton title="清空当前项目的 AI 助手聊天记录" disabled={!messages.length || Boolean(loadingAction)} onClick={clearChatHistory}>
-              <Trash2 size={15} /> 清空记录
-            </GlassButton>
+      <div className="ai-assistant-controls">
+        {/* Dynamic Contextual Actions */}
+        <div className="ai-copilot-context-actions" aria-label="上下文协同操作">
+          <div className="ai-copilot-context-actions__header">
+            <span className="ai-copilot-context-actions__title" title={selectedNodes.length === 1 ? (selectedNodes[0].title || selectedNodes[0].type) : undefined}>
+              {selectedNodes.length === 1
+                ? `🎯 活动节点: ${selectedNodes[0].title || selectedNodes[0].type}`
+                : isWorkflowSelected
+                ? `⚡ 已选 ${selectedNodes.length} 个节点拓扑管线`
+                : `🌐 全局空间创作 (${canvasNodes.length} 个节点)`}
+            </span>
+            <span className={`ai-copilot-context-actions__badge ${selectedNodes.length ? 'is-focused' : ''}`}>
+              {loadingAction ? '思考中...' : selectedNodes.length ? '已关联节点' : '全局上下文'}
+            </span>
           </div>
 
-          <div className="ai-assistant-actions" aria-label="AI 助手功能">
-            <GlassButton title="基于聊天记录整理最终需求，并生成可写入电商海报通用节点的草稿卡片" disabled={!canFinalizeRequirement} onClick={() => void finalizeMetaInstructionRequirement()}>
-              {loadingAction === 'finalize-requirement' ? <Loader2 className="is-spinning" size={15} /> : <Sparkles size={15} />} 整理最终需求
-            </GlassButton>
-            <GlassButton title="自动优化输入区里的提示词" disabled={!canRunTextAction} onClick={() => void optimizePrompt()}>
-              {loadingAction === 'optimize-prompt' ? <Loader2 className="is-spinning" size={15} /> : <Wand2 size={15} />} 提示词优化
-            </GlassButton>
-            <GlassButton title="根据输入内容生成剧本文本" disabled={!canRunTextAction} onClick={() => void writeScript()}>
-              {loadingAction === 'write-script' ? <Loader2 className="is-spinning" size={15} /> : <Clapperboard size={15} />} 写剧本
-            </GlassButton>
-            <GlassButton title="把统一光影说明追加到画布选中节点" disabled={Boolean(loadingAction)} onClick={unifyLighting}>
-              <SunMedium size={15} /> 批量统一光影
-            </GlassButton>
+          <div className="ai-copilot-action-chips">
+            {isSingleImageSelected ? (
+              <>
+                <button
+                  type="button"
+                  className="ai-copilot-chip"
+                  title="智能优化并扩充所选图像的生图提示词与构图"
+                  disabled={Boolean(loadingAction)}
+                  onClick={() => void handleOptimizePromptForNode()}
+                >
+                  <Wand2 size={13} />
+                  <span>优化提示词</span>
+                </button>
+                <button
+                  type="button"
+                  className="ai-copilot-chip"
+                  title="基于当前画面构思 4 组不同视角的衍生变体"
+                  disabled={Boolean(loadingAction)}
+                  onClick={() => void handleGenerateVariations()}
+                >
+                  <GitFork size={13} />
+                  <span>生成变体</span>
+                </button>
+                <button
+                  type="button"
+                  className="ai-copilot-chip"
+                  title="增强材质纹理与微距细节，补充高清晰度光影修饰"
+                  disabled={Boolean(loadingAction)}
+                  onClick={() => void handleEnhanceDetails()}
+                >
+                  <Sparkles size={13} />
+                  <span>增强细节</span>
+                </button>
+                <button
+                  type="button"
+                  className="ai-copilot-chip"
+                  title="为当前画面探索 3 种高阶视觉艺术风格"
+                  disabled={Boolean(loadingAction)}
+                  onClick={() => void handleAdjustStyle()}
+                >
+                  <Palette size={13} />
+                  <span>调整风格</span>
+                </button>
+                <button
+                  type="button"
+                  className="ai-copilot-chip"
+                  title="把统一光影说明追加到当前选中节点"
+                  disabled={Boolean(loadingAction)}
+                  onClick={unifyLighting}
+                >
+                  <SunMedium size={13} />
+                  <span>统一光影</span>
+                </button>
+              </>
+            ) : isWorkflowSelected ? (
+              <>
+                <button
+                  type="button"
+                  className="ai-copilot-chip"
+                  title="智能分析所选节点并推荐最优端口拓扑连线"
+                  disabled={Boolean(loadingAction)}
+                  onClick={() => void handleAutoWireWorkflow()}
+                >
+                  <Link size={13} />
+                  <span>自动连线</span>
+                </button>
+                <button
+                  type="button"
+                  className="ai-copilot-chip"
+                  title="体检所选节点，检查参数缺失、端口未接或分辨率不匹配"
+                  disabled={Boolean(loadingAction)}
+                  onClick={() => void handleCheckWorkflowErrors()}
+                >
+                  <Stethoscope size={13} />
+                  <span>检查错误</span>
+                </button>
+                <button
+                  type="button"
+                  className="ai-copilot-chip"
+                  title="重构工作流拓扑结构，精简冗余并提升渲染效率"
+                  disabled={Boolean(loadingAction)}
+                  onClick={() => void handleOptimizeWorkflowTopology()}
+                >
+                  <Rocket size={13} />
+                  <span>优化工作流</span>
+                </button>
+                <button
+                  type="button"
+                  className="ai-copilot-chip"
+                  title="基于所选节点与对话历史整理需求规格"
+                  disabled={!canFinalizeRequirement}
+                  onClick={() => void finalizeMetaInstructionRequirement()}
+                >
+                  {loadingAction === 'finalize-requirement' ? <Loader2 className="is-spinning" size={13} /> : <Clapperboard size={13} />}
+                  <span>整理需求</span>
+                </button>
+                <button
+                  type="button"
+                  className="ai-copilot-chip"
+                  title="把统一光影说明追加到画布选中节点"
+                  disabled={Boolean(loadingAction)}
+                  onClick={unifyLighting}
+                >
+                  <SunMedium size={13} />
+                  <span>统一光影</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="ai-copilot-chip"
+                  title="构思端到端的完整 AI 原生创意工作流管线"
+                  disabled={Boolean(loadingAction)}
+                  onClick={() => void handleCreateConceptWorkflow()}
+                >
+                  <Sparkles size={13} />
+                  <span>创建概念工作流</span>
+                </button>
+                <button
+                  type="button"
+                  className="ai-copilot-chip"
+                  title="基于对话历史提炼完整项目规格与标准指令需求"
+                  disabled={!canFinalizeRequirement}
+                  onClick={() => void finalizeMetaInstructionRequirement()}
+                >
+                  {loadingAction === 'finalize-requirement' ? <Loader2 className="is-spinning" size={13} /> : <Clapperboard size={13} />}
+                  <span>整理项目需求</span>
+                </button>
+                <button
+                  type="button"
+                  className="ai-copilot-chip"
+                  title="生成空间网格拓扑排版与节点分层建议"
+                  disabled={Boolean(loadingAction)}
+                  onClick={() => void handleAutoLayoutSuggestion()}
+                >
+                  <LayoutGrid size={13} />
+                  <span>自动整理排版</span>
+                </button>
+                <button
+                  type="button"
+                  className="ai-copilot-chip"
+                  title="自动优化输入区里的提示词"
+                  disabled={!canRunTextAction}
+                  onClick={() => void optimizePrompt()}
+                >
+                  {loadingAction === 'optimize-prompt' ? <Loader2 className="is-spinning" size={13} /> : <Wand2 size={13} />}
+                  <span>提示词优化</span>
+                </button>
+              </>
+            )}
           </div>
+        </div>
 
+        {/* Thinking Timeline */}
+        {loadingAction ? (
+          <AiThinkingTimeline
+            steps={thinkingSteps}
+            activeTask={activeTaskTitle}
+            defaultExpanded={true}
+          />
+        ) : null}
+
+        {messages.length ? (
+          <div className="ai-assistant-history-bar">
+            <span className="ai-assistant-history-count">{messages.length} 条对话</span>
+            <button
+              type="button"
+              className="ai-assistant-clear-btn"
+              title="清空当前项目的 AI 助手聊天记录"
+              disabled={Boolean(loadingAction)}
+              onClick={clearChatHistory}
+            >
+              <Trash2 size={12} /> 清空记录
+            </button>
           </div>
+        ) : null}
+      </div>
 
           <AssistantMessageList
             messages={messages}
@@ -1547,53 +1844,32 @@ const AIAssistantExpandedPanel = memo(function AIAssistantExpandedPanel({
               renderAttachment={renderAttachment}
               onRemoveAttachment={removeAttachment}
             />
-            <AssistantComposer
-              parts={composerParts}
-              draftText={draftText}
-              attachments={attachments}
-              dragActive={composerDragActive}
-              mentionPickerOpen={mentionPickerOpen}
-              mentionOptions={mentionOptions}
-              inputRef={draftInputRef}
-              onFocusInput={focusDraftInput}
-              onDraftChange={handleDraftChange}
-              onDraftKeyDown={handleDraftKeyDown}
-              onDraftPaste={handleComposerPaste}
-              onDragEnterImages={handleComposerDragEnter}
-              onDragOverImages={handleComposerDragOver}
-              onDragLeaveImages={handleComposerDragLeave}
-              onDropImages={handleComposerDrop}
-              onInsertMention={insertMention}
-              onRemoveMention={removeComposerMention}
-              onPointerDownInput={stopCanvasEvent}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
+              onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                if (event.target.files) {
+                  void addFiles(event.target.files);
+                }
+                event.target.value = '';
+              }}
             />
-            <div className="ai-assistant-composer-actions">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                multiple
-                hidden
-                onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                  if (event.target.files) {
-                    void addFiles(event.target.files);
-                  }
-                  event.target.value = '';
-                }}
-              />
-              <GlassButton title="上传图片，可拖到画布生成节点，也可用 @ 引用" onClick={() => fileInputRef.current?.click()}>
-                <Paperclip size={15} /> 图片
-              </GlassButton>
-              <GlassButton title={selectedNodes.length ? '把当前输入、图片和选中节点上下文交给 AI 做需求共创' : '请先在画布中选中一个节点'} disabled={!canCoCreateBrief} onClick={() => void coCreateMetaInstructionBrief()}>
-                {loadingAction === 'co-create-brief' ? <Loader2 className="is-spinning" size={15} /> : <Sparkles size={15} />} 需求共创
-              </GlassButton>
-              <GlassButton variant="primary" title="发送，Ctrl/Cmd + Enter" disabled={!canSend} onClick={() => void sendChat()}>
-                {loadingAction === 'chat' ? <Loader2 className="is-spinning" size={15} /> : <Send size={15} />} 发送
-              </GlassButton>
-            </div>
-            <div className="ai-assistant-drop-hint">
-              <ImageIcon size={13} /> 拖拽图片到输入框，或 Ctrl/Cmd+V 粘贴；输入 @ 选择已上传图片
-            </div>
+            <AiCommandBar
+              value={draftText}
+              onChange={setDraftText}
+              onSubmit={(text) => void sendChatWithContent(text)}
+              availableNodes={canvasNodes}
+              loading={Boolean(loadingAction)}
+              onDropFiles={(files) => void addFiles(files)}
+              placeholder="输入指令，支持 / 快捷命令 与 @ 节点引用..."
+              onUploadImage={() => fileInputRef.current?.click()}
+              onCoCreate={() => void coCreateMetaInstructionBrief()}
+              canCoCreate={canCoCreateBrief}
+              coCreateLoading={loadingAction === 'co-create-brief'}
+            />
           </footer>
       {hoverPreview ? createPortal(
       <aside

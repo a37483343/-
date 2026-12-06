@@ -183,25 +183,6 @@
       }
     },
     {
-      "type": "shotblock",
-      "family": "tool",
-      "runtimeModule": "src/canvas/nodes/shotblock/shotblockNodeModule.ts",
-      "runtimeExport": "shotblockNodeModule",
-      "viewStatus": "registered",
-      "viewModule": "src/components/canvas/nodes/views/shotblock/ShotblockNodeView.tsx",
-      "viewExport": "shotblockNodeView",
-      "execution": "ui-inline",
-      "capabilities": {
-        "graphExecutor": false,
-        "providerBacked": false,
-        "inlineAction": true,
-        "planned": false,
-        "passive": false,
-        "registeredView": true,
-        "cardFallbackView": false
-      }
-    },
-    {
       "type": "video",
       "family": "media",
       "runtimeModule": "src/canvas/nodes/video/videoPreviewNodeModule.ts",
@@ -276,6 +257,26 @@
         "graphExecutor": true,
         "providerBacked": true,
         "inlineAction": false,
+        "planned": false,
+        "passive": false,
+        "registeredView": true,
+        "cardFallbackView": false
+      }
+    },
+    {
+      "type": "loop",
+      "family": "tool",
+      "runtimeModule": "src/canvas/nodes/loop/loopNodeModule.ts",
+      "runtimeExport": "loopNodeModule",
+      "viewStatus": "registered",
+      "viewModule": "src/components/canvas/nodes/views/loop/LoopNodeView.tsx",
+      "viewExport": "loopNodeView",
+      "execution": "provider-backed",
+      "executorKey": "loop",
+      "capabilities": {
+        "graphExecutor": true,
+        "providerBacked": true,
+        "inlineAction": true,
         "planned": false,
         "passive": false,
         "registeredView": true,

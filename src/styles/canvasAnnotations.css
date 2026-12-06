@@ -817,8 +817,8 @@
   border: 1px solid rgb(148 163 184 / 0.5);
   border-radius: 16px;
   padding: 9px;
-  color: #111827;
-  background: #ffffff;
+  color: var(--text-primary, #F5F7FA);
+  background: var(--surface-elevated, #171B24);
   font: inherit;
   font-size: 13px;
   line-height: 1.45;
@@ -845,8 +845,8 @@
   padding: 0 10px;
   border: 1px solid rgb(148 163 184 / 0.45);
   border-radius: 16px;
-  background: #f8fafc;
-  color: #0f172a;
+  background: var(--surface-elevated, #171B24);
+  color: var(--text-primary, #F5F7FA);
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;

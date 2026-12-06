@@ -1,4 +1,4 @@
-﻿/* Canvas stylesheet compatibility entry. Keep imports ordered. */
+/* Canvas stylesheet compatibility entry. Keep imports ordered. */
 @import "./canvas/canvasShell.css";
 @import "./canvas/canvasShellTopbar.css";
 @import "./canvas/canvasShellNodes.css";
@@ -17,7 +17,7 @@
 @import "./canvas/canvasApiSettingsPlatform.css";
 @import "./canvas/canvasNodeProviderModelPicker.css";
 @import "./canvas/canvasNodePreviewAndGenerator.css";
-@import "./canvas/canvasNodeShotblock.css";
+@import "./canvas/canvasNodeLoop.css";
 @import "./canvas/canvasNodeMetaSettingsOverrides.css";
 @import "./canvas/canvasNodeEcommercePoster.css";
 @import "./canvas/canvasNodeEcommercePosterQueue.css";

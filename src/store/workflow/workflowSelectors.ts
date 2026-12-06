@@ -8,6 +8,8 @@ export const selectWorkflowCanvasPrefs = (state: WorkflowStore) => state.canvasP
 
 export const selectWorkflowUndoCanvas = (state: WorkflowStore) => state.undoCanvas;
 
+export const selectWorkflowRedoCanvas = (state: WorkflowStore) => state.redoCanvas;
+
 export const selectWorkflowCanvasNodes = (state: WorkflowStore) => state.canvasNodes;
 
 export const selectWorkflowLogs = (state: WorkflowStore) => state.logs;

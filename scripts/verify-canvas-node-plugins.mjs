@@ -11,6 +11,7 @@ const allowedExecutions = new Set(['none', 'planned-placeholder', 'provider-back
 const allowedExecutorKeys = new Set([
   'agent',
   'generator',
+  'loop',
   'material',
   'meta-instruction',
   'video',

@@ -58,6 +58,7 @@ export interface WorkflowStore extends PersistedWorkflowState {
   currentProjectId?: string;
   currentCanvasId?: string;
   canvasUndoStack: CanvasUndoSnapshot[];
+  canvasRedoStack: CanvasUndoSnapshot[];
   loadProject: (projectId: string) => void;
   loadCanvas: (projectId: string, canvasId: string) => void;
   resetForProject: (projectId: string) => void;
@@ -86,6 +87,7 @@ export interface WorkflowStore extends PersistedWorkflowState {
   setCanvasGraph: (nodes: CanvasNodeData[], edges: CanvasEdgeData[], options?: CanvasMutationOptions) => void;
   clearCanvasGraph: (options?: CanvasMutationOptions) => void;
   undoCanvas: () => boolean;
+  redoCanvas: () => boolean;
   updateCanvasPrefs: (patch: Partial<CanvasPrefs>) => void;
   updateImageProvider: (id: string, patch: Partial<ImageProviderConfig>) => void;
   setActiveImageProvider: (id: string) => void;

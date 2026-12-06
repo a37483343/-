@@ -1,54 +1,88 @@
-# 牛肉丸AI画布
+# 潮丸 Flow AI 画布
 
-这是一个 React + TypeScript + Vite 项目，用于在本地运行牛肉丸AI画布创作工作台。
+一个以**自由节点画布**为核心的 AI 创作工作台。把提示词、文本、参考素材、模型调用与生成结果放进同一张画布，用连线表达创作步骤；按项目保存上下文，方便继续编辑、复用和迭代。
 
-固定访问地址：
+![潮丸 Flow AI 画布工作区](artifacts/actual-canvas-reference-glass-v2.png)
 
-```text
-http://127.0.0.1:5175/
-```
+> 界面截图展示项目画布、提示词与图片节点、AI 助手和知识库入口。实际可用的模型与生成能力取决于你配置的服务商。
 
-## 启动
+![项目数据流示意图](docs/images/canvas-overview.svg)
 
-日常使用推荐后台启动，不会弹出 PowerShell 窗口：
+## 项目介绍
+
+潮丸 Flow 面向需要反复试验和整理 AI 创作流程的个人与团队。它把工作流直接呈现在一张可缩放、可平移的画布上：你可以先从一段提示词开始，接入文本或图片素材，再连接模型节点，最后将生成结果放回项目中继续修改。
+
+画布不仅是流程图。节点保存各自的内容和配置，连线表示数据如何流动；运行时会检查节点、端口和依赖，再执行相关模型调用。项目也可以关联知识库与助手上下文，让创作素材和过程留在一起。
+
+## 功能
+
+- **自由画布与项目工作区**：创建多个项目，在项目内管理画布、素材、知识库和生成记录；支持平移、缩放、框选、多选、对齐、吸附、撤销与重做等画布操作。
+- **节点式创作流程**：使用提示词、文本、图片、模型调用、结果、Agent、循环等节点组织内容。通过有类型的输入输出端口连接节点，检查不兼容连接和执行依赖。
+- **文本与多媒体生成**：按需配置文本、图片和视频服务商及模型，在模型节点中设置提示词、参考图、画幅等参数；生成内容和运行记录可以回到项目中继续使用。
+- **素材与结果管理**：导入图片、粘贴剪贴板图片、预览生成结果，并通过生成历史重新使用已有产物。项目支持导入和导出，便于迁移或备份。
+- **AI 助手与知识库**：在画布上下文中整理需求、优化提示词，并引用项目素材或知识。助手可用能力取决于所配置的模型服务。
+- **独立创作工作区**：除主画布外，还提供图片、视频等创作入口，适合直接制作或在画布中规划后继续处理。
+- **可扩展节点结构**：节点定义、端口、运行能力和视图有独立注册入口，便于按项目需要扩展创作组件。
+
+模型 API 由使用者自行配置。调用是否可用、支持哪些输入和输出、以及相关费用，均由所选服务商和模型决定。
+
+## 技术栈
+
+- React、TypeScript、Vite
+- Zustand：应用与画布状态
+- 浏览器本地存储与 IndexedDB：项目数据和图片资产
+- Vitest：单元测试
+- Fastify、SQLite、Docker Compose：仓库中可选的账户与服务端部署模块
+
+## 本地运行
+
+需要安装 Node.js 和 npm。
 
 ```bash
-npm.cmd run dev:background
+npm ci
+npm run dev
 ```
 
-如果需要查看 Vite 实时日志，再使用前台调试命令。这个命令会占用当前终端窗口：
+开发服务器默认地址为 `http://127.0.0.1:5175/`。在 Windows PowerShell 中也可以通过 `npm.cmd` 运行 npm 命令。停止本地服务时，在启动它的终端按 `Ctrl+C`。
+
+## 配置模型服务
+
+启动应用后，在画布的 API 设置中添加所需服务商、Base URL、API Key 和模型。请在本机或部署环境中配置自己的密钥，不要把真实密钥写入源码、截图、提交记录或公开问题。
+
+本地画布项目和图片资产保存在浏览器存储中。清理浏览器数据前，请先导出需要保留的项目。
+
+## 检查与构建
 
 ```bash
-npm.cmd run dev
+npm run typecheck
+npm run test:unit
+npm run build
 ```
 
-如果需要开机或登录后自动保活本地服务：
+画布专项检查：
 
 ```bash
-npm.cmd run dev:autostart
+npm run verify:canvas
 ```
 
-移除自动保活任务：
+## 代码目录
 
-```bash
-npm.cmd run dev:autostart:remove
-```
+| 路径 | 内容 |
+| --- | --- |
+| `src/main.tsx` | 前端入口 |
+| `src/app/`、`src/features/projects/` | 页面路由、应用控制器与项目工作区 |
+| `src/components/WorkflowCanvas.tsx`、`src/components/canvas/` | 画布编排和画布界面组件 |
+| `src/canvas/` | 节点注册、交互、连线、执行与图校验 |
+| `src/store/workflowStore.ts`、`src/store/workflow/` | 项目画布状态与数据更新 |
+| `src/services/` | 文本、图像、视频等模型服务入口 |
+| `src/utils/` | 项目持久化、图片资产与导入导出 |
+| `server/`、`deploy/` | 可选服务端与生产部署配置 |
+| `docs/` | 产品说明、设计与质量检查文档 |
 
-也可以双击 `start-site-hidden.vbs` 隐藏启动本地服务。
+## 部署
 
-## 构建
+仓库提供 Docker Compose 生产配置和 Nginx 示例。生产部署前请阅读 [`deploy/README.md`](deploy/README.md)，并按 `.env.example` 配置独立的环境变量与密钥。不要将 `.env`、数据库、备份或 `deploy/secrets/` 中的凭证提交到 Git。
 
-```bash
-npm.cmd run build
-```
+## 当前范围
 
-## 主要目录
-
-- `src/main.tsx`：唯一入口。
-- `src/App.tsx`：唯一主组件。
-- `src/store/apiStore.ts`：文本大模型 Provider、Model、API Key 和连接状态。
-- `src/store/workflowStore.ts`：画布节点、连线、图片 Provider、日志和本地状态。
-- `src/services/llm/*`：统一文本模型调用封装。
-- `src/services/imageGeneration.ts`：统一图片生成调用入口。
-- `scripts/dev-server.cjs`：固定 5175 端口的 Vite supervisor。
-- `scripts/start-dev-server.cjs`：纯 Node 后台启动器，不再经过 PowerShell。
+项目仍在持续开发。不同节点、模型和独立工作区的完成度可能不同；视频、音频等具体能力以当前代码及已配置的服务商支持为准。欢迎通过 GitHub Issues 反馈问题或提出改进建议。

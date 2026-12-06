@@ -10,11 +10,11 @@ import { mediaPromptNodeModule } from './text/mediaPromptNodeModule';
 import { apiNodeModule } from './system/apiNodeModule';
 import { textNodeModule } from './text/textNodeModule';
 import { imagePreviewNodeModule } from './image/imagePreviewNodeModule';
-import { shotblockNodeModule } from './shotblock/shotblockNodeModule';
 import { videoPreviewNodeModule } from './video/videoPreviewNodeModule';
 import { audioNodeModule } from './media/audioNodeModule';
 import { agentNodeModule } from './agent/agentNodeModule';
 import { imageGeneratorNodeModule } from './image/imageGeneratorNodeModule';
+import { loopNodeModule } from './loop/loopNodeModule';
 import type { CanvasNodeModule } from './types';
 
 export const generatedCanvasNodeModules = {
@@ -27,9 +27,9 @@ export const generatedCanvasNodeModules = {
   [apiNodeModule.type]: apiNodeModule,
   [textNodeModule.type]: textNodeModule,
   [imagePreviewNodeModule.type]: imagePreviewNodeModule,
-  [shotblockNodeModule.type]: shotblockNodeModule,
   [videoPreviewNodeModule.type]: videoPreviewNodeModule,
   [audioNodeModule.type]: audioNodeModule,
   [agentNodeModule.type]: agentNodeModule,
   [imageGeneratorNodeModule.type]: imageGeneratorNodeModule,
+  [loopNodeModule.type]: loopNodeModule,
 } satisfies Record<CanvasNodeType, CanvasNodeModule>;

@@ -18,6 +18,7 @@ import {
   canConnectMultiSelectionToTarget,
   resolveMultiSelectionImageSources,
 } from '../features/connection/multiSelectionConnection';
+import { playConnect, playInvalid } from '../interaction/canvasAudio';
 
 type ConnectionDragState = Extract<CanvasInteractionDragState, { kind: 'connect' }>;
 
@@ -329,19 +330,16 @@ export function useWorkflowCanvasConnectionController({
       }
     }
     if (!toNode && hoveredNodeId && hoveredNodeId !== fromNode.id) {
-      const hovered = nodes.find((node) => node.id === hoveredNodeId);
-      pushToast({
-        tone: 'error',
-        title: '连接目标不兼容',
-        detail: hovered
-          ? `无法把当前输出连接到“${hovered.title}”。请拖到兼容节点，或拖到空白处选择下一步操作。`
-          : '请拖到兼容节点，或拖到空白画布选择下一步操作。',
-      });
+      playInvalid();
+      const hoveredCard = document.querySelector<HTMLElement>(`[data-node-id="${hoveredNodeId}"] .canvas-node`);
+      if (hoveredCard) {
+        hoveredCard.classList.add('is-connect-invalid-target');
+        window.setTimeout(() => hoveredCard.classList.remove('is-connect-invalid-target'), 400);
+      }
       return;
     }
 
     if (!toNode && (hoveredNodeId === fromNode.id || movedDistance < 24)) {
-      pushToast({ tone: 'error', title: '连接未完成', detail: '请从手柄拖到兼容节点，或拖到空白画布选择下一步操作。' });
       return;
     }
 
@@ -359,12 +357,18 @@ export function useWorkflowCanvasConnectionController({
     }
 
     if (toNode.id === fromNode.id) {
-      pushToast({ tone: 'error', title: '连接失败', detail: '不能连接到自身节点。' });
+      playInvalid();
       return;
     }
 
     const edge = connectCanvasNodes(fromNode, drag.fromHandle, drag.fromPortId, toNode, slotTarget?.handle);
     if (edge) {
+      playConnect();
+      const targetCard = document.querySelector<HTMLElement>(`[data-node-id="${toNode.id}"] .canvas-node`);
+      if (targetCard) {
+        targetCard.classList.add('is-connect-success');
+        window.setTimeout(() => targetCard.classList.remove('is-connect-success'), 750);
+      }
       if (isImageGeneratorNode(toNode) && edge.toPortId === PORTS.generatorReferencesIn && isNodeRunning(toNode.status)) {
         pendingReferenceRerunNodeIdsRef.current.add(toNode.id);
         pushToast({
@@ -372,11 +376,14 @@ export function useWorkflowCanvasConnectionController({
           title: '已连接参考图',
           detail: '当前图片生成结束后，会自动使用新参考图再生成一次。',
         });
-      } else {
-        pushToast({ tone: 'success', title: '已创建节点连接' });
       }
     } else {
-      pushToast({ tone: 'error', title: '连接未创建', detail: '两个端口类型不匹配，或这两个节点之间已经有相同连接。' });
+      playInvalid();
+      const targetCard = document.querySelector<HTMLElement>(`[data-node-id="${toNode.id}"] .canvas-node`);
+      if (targetCard) {
+        targetCard.classList.add('is-connect-invalid-target');
+        window.setTimeout(() => targetCard.classList.remove('is-connect-invalid-target'), 400);
+      }
     }
   }, [
     connectCanvasNodes,

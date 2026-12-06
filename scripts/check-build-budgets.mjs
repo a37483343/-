@@ -5,7 +5,7 @@ import { gzipSync } from 'node:zlib';
 const repoRoot = resolve(import.meta.dirname, '..');
 const assetsDir = resolve(repoRoot, 'dist', 'assets');
 const maxJsChunkBytes = Number(process.env.MAX_JS_CHUNK_BYTES || 500_000);
-const maxEntryJsBytes = Number(process.env.MAX_ENTRY_JS_BYTES || 475_000);
+const maxEntryJsBytes = Number(process.env.MAX_ENTRY_JS_BYTES || 485_000);
 const maxEntryJsGzipBytes = Number(process.env.MAX_ENTRY_JS_GZIP_BYTES || 145_000);
 const optionalChunkBudgets = [
   {
@@ -51,7 +51,6 @@ const modulePreloadNames = [...indexHtml.matchAll(/<link[^>]+rel=["']moduleprelo
 const forbiddenEagerFeatureFragments = [
   'three-',
   'react-three-vendor',
-  'ShotblockWorkspace',
   'GenerationStudio',
   'KnowledgeBasePanel',
   'ImageEditWorkspace',

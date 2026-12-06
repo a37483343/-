@@ -1,5 +1,6 @@
 /* Global stylesheet entry. Import order is part of the visual compatibility contract. */
 @import "./tokens.css";
+@import "./motionTokens.css";
 @import "./glass.css";
 @import "./theme.css";
 @import "./appModes.css";
@@ -14,15 +15,16 @@
 @import "./canvasWorkflowTemplate.css";
 @import "./canvasWorkspace.css";
 @import "./workspaceUtility.css";
-@import "./canvasPureBlack.css";
 @import "./canvasChromeIslands.css";
 @import "./canvas/canvasVisionCore.css";
+@import "./canvas/canvasViewModes.css";
 @import "./canvas/canvasNodePieMenu.css";
 @import "./canvas/canvasMultiSelectionConnector.css";
 @import "./canvas/canvasSnapFeedback.css";
 @import "./canvas/canvasRunQueue.css";
 @import "./canvas/canvasNodeResultReview.css";
 @import "./canvas/imageSkillAssistant.css";
+@import "./canvas/canvasAiCopilot.css";
 @import "./canvas/canvasAgentEngineControl.css";
 @import "./canvas/canvasGeneratorCodexBackend.css";
 @import "./canvas/canvasVideoInspector.css";
@@ -48,3 +50,4 @@
 @import "./canvas/canvasAssistantQueueDock.css";
 @import "./canvas/imageSkillProductBatchDownload.css";
 @import "./canvas/imageSkillResultsGallery.css";
+@import "./canvasPureBlack.css";

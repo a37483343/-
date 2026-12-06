@@ -1,45 +1,155 @@
+@keyframes edgeParticleFlow {
+  from {
+    stroke-dashoffset: 28;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes edgeDraftFlow {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
 .workflow-canvas .connection-path,
 .workflow-canvas .canvas-edge {
-  stroke: rgba(74, 107, 93, 0.42) !important;
-  stroke-width: 2.2 !important;
-  filter: none !important;
-  stroke-dasharray: none !important;
-  animation: none !important;
+  stroke: rgba(255, 255, 255, 0.16) !important;
+  stroke-width: 2 !important;
+  stroke-linecap: round !important;
+  transition: stroke 160ms ease, stroke-width 160ms ease, filter 160ms ease;
 }
 
 .workflow-canvas.theme-dark .connection-path,
 .workflow-canvas.theme-dark .canvas-edge {
-  stroke: rgba(141, 155, 146, 0.5) !important;
+  stroke: rgba(255, 255, 255, 0.16) !important;
+}
+
+.workflow-canvas .canvas-edge--prompt {
+  stroke: rgba(0, 245, 155, 0.45) !important;
+}
+
+.workflow-canvas .canvas-edge--reference {
+  stroke: rgba(0, 194, 255, 0.45) !important;
+}
+
+.workflow-canvas .canvas-edge--result {
+  stroke: rgba(139, 92, 246, 0.45) !important;
+}
+
+.workflow-canvas .canvas-edge--text-result {
+  stroke: rgba(0, 245, 155, 0.45) !important;
+}
+
+.workflow-canvas .connection-path.is-edge-hovered,
+.workflow-canvas .canvas-edge:hover {
+  stroke: #00DF8D !important;
+  stroke-width: 2.5 !important;
+  filter: drop-shadow(0 0 8px rgba(0, 245, 155, 0.5)) !important;
 }
 
 .workflow-canvas .connection-path.is-selected,
-.workflow-canvas .connection-path.active,
+.workflow-canvas .connection-path.active {
+  stroke: #00F59B !important;
+  stroke-width: 2.5 !important;
+  filter: drop-shadow(0 0 10px rgba(0, 245, 155, 0.65)) !important;
+}
+
+/* AI Data Transmission / Neural Pulse Flow */
 .workflow-canvas .connection-path.is-running,
+.workflow-canvas .canvas-edge.is-running,
+.workflow-canvas .canvas-edge.has-particle-flow {
+  stroke: #00F59B !important;
+  stroke-width: 2.8 !important;
+  stroke-dasharray: 10 8 !important;
+  animation: particleFlowStream 0.6s linear infinite !important;
+  filter: drop-shadow(0 0 10px rgba(0, 245, 155, 0.85)) drop-shadow(0 0 20px rgba(0, 245, 155, 0.4)) !important;
+}
+
+.workflow-canvas .canvas-edge-ambient-glow {
+  fill: none;
+  stroke: rgba(0, 245, 155, 0.08);
+  stroke-width: 8;
+  stroke-linecap: round;
+  filter: blur(4px);
+  pointer-events: none;
+  transition: stroke 200ms ease, opacity 200ms ease;
+}
+
+.workflow-canvas .canvas-edge-ambient-glow.is-active {
+  stroke: rgba(0, 245, 155, 0.24);
+  stroke-width: 12;
+  filter: blur(6px);
+}
+
+.workflow-canvas .canvas-edge-idle-stream {
+  fill: none;
+  stroke: rgba(0, 194, 255, 0.38);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 4 14;
+  animation: edgeIdleFlow 2.4s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes edgeIdleFlow {
+  from {
+    stroke-dashoffset: 36;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.workflow-canvas .canvas-edge-particle-pulse {
+  fill: none;
+  stroke: #A7F3D0;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-dasharray: 12 36;
+  animation: particleFlowStream 0.75s linear infinite;
+  filter: drop-shadow(0 0 6px #00F59B);
+  pointer-events: none;
+}
+
+/* AI Thinking Path / Glowing Wire when drafting connection */
 .workflow-canvas .canvas-edge--draft {
-  stroke: #4a6b5d !important;
-  filter: drop-shadow(0 2px 6px rgba(74, 107, 93, 0.32)) !important;
+  stroke: #00C2FF !important;
+  stroke-width: 2.5 !important;
+  stroke-dasharray: 8 6 !important;
+  animation: edgeDraftFlow 0.55s linear infinite !important;
+  filter: drop-shadow(0 0 10px rgba(0, 194, 255, 0.75)) drop-shadow(0 0 20px rgba(0, 194, 255, 0.35)) !important;
 }
 
 .workflow-canvas .connection-handle {
-  width: 24px !important;
-  height: 24px !important;
+  width: 20px !important;
+  height: 20px !important;
+  background: #12151A !important;
+  border: 2px solid #00F59B !important;
+  box-shadow: 0 0 8px rgba(0, 245, 155, 0.4) !important;
+  border-radius: 9999px !important;
+  opacity: 0.7;
+  transform: scale(0.92);
+  transition: opacity var(--motion-duration-fast) var(--motion-ease-spring-smooth),
+              transform var(--motion-duration-fast) var(--motion-ease-spring-snappy),
+              box-shadow var(--motion-duration-fast) var(--motion-ease-spring-snappy) !important;
 }
 
-.workflow-canvas .canvas-node-status-dot--running,
-.workflow-canvas .canvas-node-status-dot--generating,
-.workflow-canvas .api-status-dot--loading {
-  background: var(--miro-yellow) !important;
+.workflow-canvas .canvas-node:hover .connection-handle,
+.workflow-canvas .node-position.is-selected .connection-handle {
+  opacity: 1;
+  transform: scale(1);
 }
 
-.workflow-canvas .canvas-node-status-dot--success,
-.workflow-canvas .api-status-dot--success {
-  background: var(--miro-green) !important;
-}
-
-.workflow-canvas .canvas-node-status-dot--error,
-.workflow-canvas .canvas-node-status-dot--failed,
-.workflow-canvas .api-status-dot--error {
-  background: var(--miro-red) !important;
+.workflow-canvas .connection-handle:hover,
+.workflow-canvas .connection-handle.is-magnetic-active {
+  opacity: 1 !important;
+  transform: scale(1.35) !important;
+  box-shadow: 0 0 18px rgba(0, 245, 155, 0.95), 0 0 30px rgba(0, 245, 155, 0.5) !important;
 }
 
 .workflow-canvas .canvas-inspector {
@@ -55,23 +165,58 @@
   display: none !important;
 }
 
-.workflow-canvas .canvas-inspector-header,
-.workflow-canvas .canvas-inspector-status,
 .workflow-canvas .canvas-inspector-actions,
 .workflow-canvas .canvas-minimap-title,
 .workflow-canvas .selected-node-mini-main {
-  color: var(--miro-ink) !important;
+  color: #EDEDED !important;
 }
 
-.workflow-canvas .canvas-inspector-body,
+.workflow-canvas .canvas-inspector-body {
+  width: 100% !important;
+  height: auto !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #EDEDED !important;
+  display: grid !important;
+  gap: 12px !important;
+  padding: 12px 4px !important;
+}
+
 .workflow-canvas .canvas-inspector-body label {
-  gap: 9px !important;
-  width: 24px !important;
-  height: 24px !important;
-  border: 2px solid var(--miro-blue) !important;
-  color: var(--miro-blue) !important;
-  background: var(--miro-surface-strong) !important;
-  box-shadow: 0 4px 12px rgba(47, 109, 246, 0.18) !important;
+  width: 100% !important;
+  height: auto !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  display: grid !important;
+  gap: 6px !important;
+  color: #94A3B8 !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+}
+
+.workflow-canvas .canvas-inspector-body input,
+.workflow-canvas .canvas-inspector-body select,
+.workflow-canvas .canvas-inspector-body textarea {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-height: 38px !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 10px !important;
+  background: #181C22 !important;
+  color: #EDEDED !important;
+  padding: 8px 10px !important;
+  font-size: 12px !important;
+  outline: none !important;
+  transition: border-color 140ms ease, box-shadow 140ms ease !important;
+}
+
+.workflow-canvas .canvas-inspector-body input:focus,
+.workflow-canvas .canvas-inspector-body select:focus,
+.workflow-canvas .canvas-inspector-body textarea:focus {
+  border-color: #00F59B !important;
+  box-shadow: 0 0 0 2px rgba(0, 245, 155, 0.15) !important;
 }
 
 .workflow-canvas .connection-handle--left {
@@ -100,7 +245,7 @@
   border: 1px solid var(--miro-border) !important;
   border-radius: 16px !important;
   color: var(--miro-ink) !important;
-  background: #f8fafc !important;
+  background: var(--surface, #11141B) !important;
 }
 
 .workflow-canvas .meta-instruction-image-ratio,
@@ -172,7 +317,7 @@
   padding: 6px !important;
   border: 1px solid rgba(0, 0, 0, 0.08) !important;
   border-radius: 14px !important;
-  background: rgba(255, 255, 255, 0.85) !important;
+  background: rgba(17, 20, 27, 0.85) !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 16px 48px -8px rgba(0, 0, 0, 0.08) !important;
   transform: translateY(-50%) !important;
   backdrop-filter: blur(24px) saturate(180%) !important;
@@ -186,7 +331,7 @@
   height: 38px !important;
   border: 1px solid transparent !important;
   border-radius: 10px !important;
-  color: #5e6673 !important;
+  color: var(--text-secondary, #94A3B8) !important;
   background: transparent !important;
   cursor: pointer;
   transition: color 140ms ease, background 140ms ease;
@@ -194,7 +339,7 @@
 
 .workflow-canvas .canvas-history-rail-button:hover,
 .workflow-canvas .canvas-history-rail-button.is-active {
-  border-color: rgba(36, 40, 49, 0.15) !important;
-  color: #18191b !important;
-  background: #f1f3f5 !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+  color: var(--text-primary, #EDEDED) !important;
+  background: var(--surface-hover, #1C222E) !important;
 }

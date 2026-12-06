@@ -1,3 +1,5 @@
+import type { CanvasViewMode } from '../../types';
+
 export interface WorkflowCanvasRootClassNameOptions {
   dragOver: boolean;
   logsOpen: boolean;
@@ -17,6 +19,7 @@ export interface WorkflowCanvasRootClassNameOptions {
   canvasPrefs: {
     showMinimap: boolean;
     reduceTransparency: boolean;
+    viewMode?: CanvasViewMode;
   };
 }
 
@@ -38,10 +41,12 @@ export function workflowCanvasRootClassName({
   annotationToolbarExpanded,
   canvasPrefs,
 }: WorkflowCanvasRootClassNameOptions) {
+  const modeClass = `canvas-mode-${(canvasPrefs.viewMode ?? 'Canvas').toLowerCase()}`;
   return [
     'workflow-canvas',
     'free-canvas',
     'canvas-root',
+    modeClass,
     dragOver ? 'is-drag-over' : '',
     logsOpen ? 'is-logs-open' : '',
     hasSelection ? 'has-selection' : '',

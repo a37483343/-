@@ -37,6 +37,7 @@ export const defaultCanvasPrefs: CanvasPrefs = {
   compactTopbar: false,
   reduceTransparency: false,
   showMinimap: true,
+  viewMode: 'Canvas',
 };
 
 export const canvasNodeTypes = new Set<string>([
@@ -49,11 +50,11 @@ export const canvasNodeTypes = new Set<string>([
   'api',
   'text',
   'image',
-  'shotblock',
   'video',
   'audio',
   'agent',
   'generator',
+  'loop',
 ]);
 
 export function createDefaultGenerationConfig(providerId = defaultImageProviders[0].id): CanvasGenerationConfig {
@@ -161,11 +162,6 @@ export function nodeDefaults(type: CanvasNodeType) {
       title: '图片预览节点',
       size: { width: 640, height: 420 },
     },
-    shotblock: {
-      title: 'Shotblock 3D storyboard',
-      size: { width: 560, height: 360 },
-      prompt: '',
-    },
     video: {
       title: '视频',
       size: { width: 520, height: 292 },
@@ -191,6 +187,11 @@ export function nodeDefaults(type: CanvasNodeType) {
       size: { width: 560, height: 315 },
       prompt: '',
       generationConfig: createDefaultGenerationConfig(),
+    },
+    loop: {
+      title: '循环节点',
+      size: { width: 340, height: 420 },
+      prompt: '',
     },
   };
 

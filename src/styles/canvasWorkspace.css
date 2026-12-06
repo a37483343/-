@@ -56,10 +56,10 @@
   width: 78px;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid rgba(0, 0, 0, 0.08);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
   padding: 86px 7px 12px;
-  background: rgba(255, 255, 255, 0.82);
-  box-shadow: 4px 0 20px rgba(0, 0, 0, 0.03);
+  background: rgba(18, 21, 26, 0.85);
+  box-shadow: 4px 0 24px rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(24px) saturate(180%);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
   pointer-events: auto;
@@ -82,7 +82,7 @@
   border: 0;
   border-radius: 12px;
   padding: 5px 4px;
-  color: #5e6673;
+  color: #94A3B8;
   background: transparent;
   font-size: 10px;
   font-weight: 600;
@@ -92,21 +92,21 @@
 }
 
 .canvas-workspace-rail-button:hover {
-  color: #18191b;
-  background: rgba(0, 0, 0, 0.04);
+  color: #EDEDED;
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .canvas-workspace-rail-button:focus-visible,
 .canvas-quick-create-popover button:focus-visible,
 .canvas-inspector-header-actions button:focus-visible {
-  outline: 2px solid rgba(216, 255, 95, 0.88);
+  outline: 2px solid rgba(0, 245, 155, 0.88);
   outline-offset: 2px;
 }
 
 .canvas-workspace-rail-button.is-active {
-  color: #efffd5;
-  background: linear-gradient(145deg, rgba(216, 255, 95, 0.15), rgba(216, 255, 95, 0.045));
-  box-shadow: inset 0 0 0 1px rgba(216, 255, 95, 0.08);
+  color: #00F59B;
+  background: rgba(0, 245, 155, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(0, 245, 155, 0.2);
 }
 
 .canvas-workspace-rail-button.is-active::before {
@@ -131,22 +131,22 @@
 }
 
 .canvas-workspace-rail-button.is-active .canvas-workspace-rail-icon {
-  color: #18191b;
+  color: var(--accent-ai);
   background: transparent;
 }
 
 .canvas-workspace-rail-button[data-testid="canvas-workspace-create-video"].is-active .canvas-workspace-rail-icon {
-  color: #9e5854;
+  color: #f87171;
   background: transparent;
 }
 
 .canvas-quick-create-popover kbd {
   margin-left: auto;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--border-default);
   border-radius: 6px;
   padding: 3px 6px;
-  color: #5e6673;
-  background: #f8fafc;
+  color: var(--text-muted);
+  background: var(--surface-elevated);
   font: 600 10px/1 "Segoe UI", sans-serif;
   white-space: nowrap;
 }
@@ -159,16 +159,13 @@
   width: 304px;
   display: grid;
   gap: 3px;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--border-default);
   border-radius: 14px;
   padding: 8px;
-  background: rgba(255, 255, 255, 0.88);
+  background: rgba(17, 20, 27, 0.94);
   backdrop-filter: blur(24px) saturate(180%);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
-  box-shadow:
-    0 1px 3px rgba(0, 0, 0, 0.02),
-    0 16px 48px -8px rgba(0, 0, 0, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.65);
   pointer-events: auto;
   animation: canvas-quick-create-in 180ms ease-out;
 }
@@ -180,9 +177,9 @@
   left: -6px;
   width: 11px;
   height: 11px;
-  border-bottom: 1px solid rgba(232, 255, 241, 0.12);
-  border-left: 1px solid rgba(232, 255, 241, 0.12);
-  background: #0f1712;
+  border-bottom: 1px solid var(--border-default);
+  border-left: 1px solid var(--border-default);
+  background: var(--surface);
   transform: rotate(45deg);
 }
 
@@ -191,7 +188,7 @@
   display: flex;
   align-items: center;
   padding: 0 9px;
-  color: #5e6673;
+  color: var(--text-secondary);
   font-size: 11px;
   font-weight: 600;
 }
@@ -206,16 +203,17 @@
   border: 0;
   border-radius: 8px;
   padding: 7px 9px;
-  color: #18191b;
+  color: var(--text-primary);
   background: transparent;
   text-align: left;
   cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
 }
 
 .canvas-quick-create-popover button:hover,
 .canvas-quick-create-popover button:focus-visible {
-  color: #18191b;
-  background: rgba(0, 0, 0, 0.04);
+  color: var(--text-primary);
+  background: var(--surface-hover);
 }
 
 .canvas-quick-create-popover button > svg {
@@ -488,7 +486,7 @@
 .workflow-canvas .canvas-brand-copy strong {
   grid-column: 1 !important;
   grid-row: 1 !important;
-  color: #18191b;
+  color: var(--text-primary);
   font-size: 13px;
   font-weight: 750;
   line-height: 17px;

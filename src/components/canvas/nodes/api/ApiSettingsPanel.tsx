@@ -189,6 +189,13 @@ function discoveryProviderType(platform: ApiPlatformGroup): ProviderType {
   ) {
     return 'gemini';
   }
+  if (
+    platform.text?.providerType === 'grok' ||
+    /api\.x\.ai/i.test(platform.baseUrl) ||
+    /grok/i.test(platform.name)
+  ) {
+    return 'grok';
+  }
   return platform.text?.providerType ?? 'openai-compatible';
 }
 
@@ -436,10 +443,10 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
     });
   }
 
-  function changePlatformProtocol(protocol: 'openai' | 'gemini' | 'volcengine') {
+  function changePlatformProtocol(protocol: 'openai' | 'grok' | 'gemini' | 'volcengine') {
     if (!selectedPlatform) return;
     if (selectedPlatform.text) {
-      const providerType = protocol === 'gemini' ? 'gemini' : 'custom';
+      const providerType = protocol === 'gemini' ? 'gemini' : protocol === 'grok' ? 'grok' : 'custom';
       if (selectedPlatform.text.providerType !== providerType) {
         updateProvider(selectedPlatform.text.id, { providerType });
         updateProvider(selectedPlatform.text.id, {
@@ -457,6 +464,8 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
     if (selectedPlatform.video) {
       if (protocol === 'volcengine') {
         updateVideoProvider(selectedPlatform.video.id, { protocol: 'ark-content-generation' });
+      } else if (protocol === 'grok') {
+        updateVideoProvider(selectedPlatform.video.id, { protocol: 'grok-relay-video' });
       } else if (
         selectedPlatform.video.protocol === 'ark-content-generation' ||
         selectedPlatform.video.protocol === 'openai-compatible-video'
@@ -471,7 +480,7 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
     setExpandedCapability(capability);
 
     if (capability === 'text' && !selectedPlatform.text) {
-      const id = addProfile(selectedPlatform.image?.type === 'gemini' ? 'gemini' : 'custom');
+      const id = addProfile(selectedPlatform.image?.type === 'gemini' ? 'gemini' : discoveryProviderType(selectedPlatform) === 'grok' ? 'grok' : 'custom');
       updateProvider(id, {
         profileName: selectedPlatform.name,
         baseUrl: selectedPlatform.baseUrl,
@@ -668,11 +677,11 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
     const videoModels = discoveredModelIdsForCapability(models, 'video').filter((model) => Boolean(inferVideoModelFamily(model)));
 
     if (chatModels.length) {
-      const providerId = platform.text?.id ?? addProfile(providerType === 'gemini' ? 'gemini' : 'custom');
+      const providerId = platform.text?.id ?? addProfile(providerType === 'gemini' ? 'gemini' : providerType === 'grok' ? 'grok' : 'custom');
       const modelList = mergeModelLists(platform.text?.modelList ?? [], chatModels);
       updateProvider(providerId, {
         profileName: platform.name,
-        providerType: providerType === 'gemini' ? 'gemini' : platform.text?.providerType ?? 'custom',
+        providerType: providerType === 'gemini' ? 'gemini' : providerType === 'grok' ? 'grok' : platform.text?.providerType ?? 'custom',
         baseUrl: platform.baseUrl,
         apiKey: platform.apiKey,
         model: firstModel(platform.text?.model, modelList),
@@ -778,7 +787,9 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
     const preferredType = discoveryProviderType(selectedPlatform);
     const candidates: ProviderType[] = preferredType === 'gemini'
       ? ['gemini', 'openai-compatible']
-      : ['openai-compatible', 'gemini'];
+      : preferredType === 'grok'
+        ? ['grok', 'openai-compatible', 'gemini']
+        : ['openai-compatible', 'gemini'];
     const errors: string[] = [];
 
     setPlatformTask('probe-protocol');
@@ -797,6 +808,8 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
 
         const protocol = providerType === 'gemini'
           ? 'gemini'
+          : providerType === 'grok'
+            ? 'grok'
           : selectedPlatform.video?.protocol === 'ark-content-generation' && !selectedPlatform.text && !selectedPlatform.image
             ? 'volcengine'
             : 'openai';
@@ -804,7 +817,7 @@ export function ApiSettingsPanel({ className, onClose }: ApiSettingsPanelProps) 
         const counts = applyDiscoveredPlatformModels(selectedPlatform, result.models, providerType);
         pushToast({
           tone: 'success',
-          title: `协议验证成功：${protocol === 'gemini' ? 'Gemini' : protocol === 'volcengine' ? '方舟 / Ark' : 'OpenAI 兼容'}`,
+          title: `协议验证成功：${protocol === 'gemini' ? 'Gemini' : protocol === 'grok' ? 'Grok / xAI' : protocol === 'volcengine' ? '方舟 / Ark' : 'OpenAI 兼容'}`,
           detail: `已识别聊天 ${counts.chat}、生图 ${counts.image}、视频 ${counts.video} 个模型。`,
         });
         return;

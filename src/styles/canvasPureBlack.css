@@ -1,37 +1,582 @@
-/* Neutralize base surfaces with light Morandi canvas palette */
+/* Next-Gen Spatial AI Canvas - Void Obsidian & Ambient Environment */
 .canvas-stage,
 .canvas-stage .workflow-canvas,
-.canvas-stage .workflow-canvas .canvas-grid,
 .canvas-stage .free-canvas {
-  background-color: #f5f6f8 !important;
+  background-color: #0B0D10 !important;
+  color: #EDEDED !important;
 }
 
 .canvas-stage .workflow-canvas.canvas-root {
-  --miro-board: #f5f6f8;
-  --miro-board-2: #f5f6f8;
-  background: #f5f6f8 !important;
+  --miro-board: #0B0D10;
+  --miro-board-2: #0E1116;
+  background: #0B0D10 !important;
+}
+
+/* Dual-layer spatial dot grid with subtle ambient light */
+.canvas-stage .workflow-canvas .canvas-grid {
+  background-color: #0B0D10 !important;
+  background-image: 
+    radial-gradient(1200px circle at 50% 40%, rgba(0, 245, 155, 0.035), transparent 75%),
+    radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px) !important;
+  background-size: 100% 100%, var(--grid-size, 32px) var(--grid-size, 32px) !important;
+  background-position: 0 0, var(--grid-x, 0px) var(--grid-y, 0px) !important;
 }
 
 .workspace-utility-shell {
-  background: #f5f6f8;
+  background: #0B0D10;
+  color: #EDEDED;
 }
 
 .workspace-utility-topbar {
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(18, 21, 26, 0.85);
   backdrop-filter: blur(20px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  color: #EDEDED;
 }
 
 .canvas-workspace-rail {
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(18, 21, 26, 0.85);
   backdrop-filter: blur(20px);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .workspace-settings-panel {
-  background: rgba(255, 255, 255, 0.95);
+  background: rgba(18, 21, 26, 0.95);
+  color: #EDEDED;
 }
 
 .workspace-settings-panel .api-provider-sidebar,
 .workspace-settings-panel .api-settings-workspace {
-  background: #f8fafc;
+  background: #12151A;
+  color: #EDEDED;
 }
+
+/* ==========================================================================
+   Obsidian Node Engine & Generator Body
+   ========================================================================== */
+#root:is(#root) .workflow-canvas .canvas-node.generator-node.generator-node--image,
+#root:is(#root) .workflow-canvas .canvas-node.free-node--video,
+.workflow-canvas .canvas-node {
+  --generation-node-accent: #00F59B !important;
+  --generation-node-accent-soft: rgba(0, 245, 155, 0.12) !important;
+  --generation-node-border: rgba(255, 255, 255, 0.08) !important;
+  --generation-node-border-strong: #00F59B !important;
+  --generation-node-header: #181C22 !important;
+  --generation-node-panel: #12151A !important;
+  --generation-node-well: #0E1116 !important;
+  --generation-node-text: #EDEDED !important;
+  --generation-node-muted: #94A3B8 !important;
+  background: #12151A !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: #EDEDED !important;
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.5), inset 0 1px 0 0 rgba(255, 255, 255, 0.08) !important;
+}
+
+#root:is(#root) .workflow-canvas .canvas-node.generator-node.generator-node--image > .free-node-title,
+#root:is(#root) .workflow-canvas .canvas-node.free-node--video > .free-node-title,
+#root:is(#root) .workflow-canvas .canvas-node.generator-node.generator-node--image.is-generated-preview-full-bleed > .free-node-title {
+  background: #181C22 !important;
+  color: #EDEDED !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+#root:is(#root) .workflow-canvas .canvas-node.generator-node.generator-node--image .node-title-badge,
+#root:is(#root) .workflow-canvas .canvas-node.free-node--video .node-title-badge {
+  color: #EDEDED !important;
+  background: transparent !important;
+}
+
+#root:is(#root) .workflow-canvas .node-title-badge .node-title-input {
+  color: #EDEDED !important;
+  font-weight: 650 !important;
+}
+
+/* Empty Node & Stage Previews */
+#root:is(#root) .workflow-canvas .canvas-node.generator-node.generator-node--image > .node-media-shell > .node-preview-stage,
+#root:is(#root) .workflow-canvas .canvas-node.free-node--video > .node-media-shell > .node-preview-stage,
+#root .workflow-canvas .canvas-node .node-preview-stage:is(.node-preview-stage--empty, .node-preview-stage--image, .node-preview-stage--generator),
+#root .workflow-canvas .canvas-node .free-image-placeholder,
+#root .workflow-canvas .canvas-node .result-image-preview {
+  background: #0E1116 !important;
+  border: 1px dashed rgba(255, 255, 255, 0.14) !important;
+  color: #94A3B8 !important;
+}
+
+#root .workflow-canvas .free-node-title {
+  background: rgba(18, 21, 26, 0.88) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: #EDEDED !important;
+}
+
+/* ==========================================================================
+   AI Assistant Spatial Command Center
+   ========================================================================== */
+#root .workflow-canvas .ai-assistant-sidebar {
+  background: rgba(18, 21, 26, 0.94) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  backdrop-filter: blur(24px) saturate(140%) !important;
+  color: #EDEDED !important;
+}
+
+#root .workflow-canvas .ai-assistant-header strong,
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .ai-assistant-header strong {
+  color: #EDEDED !important;
+}
+
+#root .workflow-canvas .ai-assistant-header span {
+  color: #94A3B8 !important;
+}
+
+#root .workflow-canvas .ai-assistant-messages {
+  background: #12151A !important;
+  color: #EDEDED !important;
+}
+
+#root .workflow-canvas .ai-assistant-empty strong {
+  color: #EDEDED !important;
+}
+
+#root .workflow-canvas .ai-assistant-empty p {
+  color: #94A3B8 !important;
+}
+
+#root .workflow-canvas .ai-assistant-message--user {
+  background: rgba(0, 245, 155, 0.12) !important;
+  color: #EDEDED !important;
+  border: 1px solid rgba(0, 245, 155, 0.25) !important;
+}
+
+#root .workflow-canvas .ai-assistant-message--assistant {
+  background: #181C22 !important;
+  color: #EDEDED !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer {
+  background: #12151A !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer-box {
+  background: #181C22 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: #EDEDED !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer-box:focus-within {
+  background: #181C22 !important;
+  border-color: rgba(0, 245, 155, 0.4) !important;
+  box-shadow: 0 0 0 3px rgba(0, 245, 155, 0.1) !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer textarea {
+  background: transparent !important;
+  color: #EDEDED !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer textarea::placeholder {
+  color: #64748B !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer-tool-btn,
+#root .workflow-canvas .ai-assistant-actions .glass-button,
+#root .workflow-canvas .ai-assistant-toolbar .glass-button {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: #EDEDED !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer-tool-btn:hover,
+#root .workflow-canvas .ai-assistant-actions .glass-button:hover:not(:disabled) {
+  background: rgba(0, 245, 155, 0.12) !important;
+  border-color: rgba(0, 245, 155, 0.3) !important;
+  color: #00F59B !important;
+}
+
+/* ==========================================================================
+   Authoritative Cascade Overrides (Void Obsidian Theme Defense)
+   ========================================================================== */
+
+/* 1. Toast Notifications: Obsidian Frosted Glass */
+.toast-viewport {
+  z-index: 99999 !important;
+}
+
+.toast {
+  background: rgba(18, 21, 26, 0.94) !important;
+  backdrop-filter: blur(20px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(140%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  color: #EDEDED !important;
+  border-radius: 14px !important;
+}
+
+.toast--success {
+  border-color: rgba(0, 245, 155, 0.4) !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), 0 0 20px rgba(0, 245, 155, 0.15) !important;
+}
+
+.toast--success svg {
+  color: #00F59B !important;
+}
+
+.toast--error {
+  border-color: rgba(239, 68, 68, 0.4) !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), 0 0 20px rgba(239, 68, 68, 0.15) !important;
+}
+
+.toast--error svg {
+  color: #EF4444 !important;
+}
+
+.toast strong {
+  color: #EDEDED !important;
+}
+
+.toast p {
+  color: #94A3B8 !important;
+}
+
+.toast-close {
+  color: #94A3B8 !important;
+}
+
+.toast-close:hover {
+  color: #EDEDED !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* 2. Image Preview Stage Obsidian Finish */
+.workflow-canvas .image-preview-node-stage,
+.workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage,
+.workflow-canvas .canvas-node.free-node.free-node--image {
+  background: #12151A !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  color: #EDEDED !important;
+}
+
+.workflow-canvas .image-preview-node-stage__body {
+  background: #0E1116 !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+.workflow-canvas .image-preview-node-stage__header strong {
+  background: #181C22 !important;
+  color: #EDEDED !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* 3. Run Queue Floating Capsule & Drawer */
+.workflow-canvas .canvas-run-queue-trigger {
+  background: rgba(18, 21, 26, 0.88) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: #EDEDED !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5) !important;
+  backdrop-filter: blur(16px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(140%) !important;
+}
+
+.workflow-canvas .canvas-run-queue-trigger:hover {
+  background: #181C22 !important;
+  border-color: rgba(0, 245, 155, 0.35) !important;
+  color: #00F59B !important;
+}
+
+.workflow-canvas .canvas-run-queue-trigger__copy strong {
+  color: #EDEDED !important;
+}
+
+.workflow-canvas .canvas-run-queue-trigger__copy small {
+  color: #94A3B8 !important;
+}
+
+.workflow-canvas .canvas-run-queue {
+  background: rgba(18, 21, 26, 0.94) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: #EDEDED !important;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.65) !important;
+  backdrop-filter: blur(24px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(140%) !important;
+}
+
+/* 4. Left Workspace Rail & Actions */
+#root .canvas-workspace-rail-main,
+#root .canvas-workspace-rail-footer,
+.canvas-workspace-rail {
+  background: rgba(18, 21, 26, 0.88) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+.workspace-utility-rail-button {
+  color: #94A3B8 !important;
+  background: transparent !important;
+}
+
+.workspace-utility-rail-button:hover {
+  color: #EDEDED !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+}
+
+.workspace-utility-rail-button.is-active,
+.workspace-utility-rail-button[aria-current="page"] {
+  color: #00F59B !important;
+  background: rgba(0, 245, 155, 0.1) !important;
+}
+
+/* 5. Inspector Obsidian Forms */
+.canvas-inspector-body input,
+.canvas-inspector-body select,
+.canvas-inspector-body textarea {
+  width: 100% !important;
+  min-width: 0 !important;
+  background: #181C22 !important;
+  color: #EDEDED !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 8px !important;
+}
+
+.canvas-inspector-body input:focus,
+.canvas-inspector-body select:focus,
+.canvas-inspector-body textarea:focus {
+  border-color: #00F59B !important;
+  box-shadow: 0 0 0 2px rgba(0, 245, 155, 0.2) !important;
+  outline: none !important;
+}
+
+/* ==========================================================================
+   6. Systemic Cascade Defense - Zero Residual Light Theme UI
+   ========================================================================== */
+
+/* Universal Dark Scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* Universal Empty States */
+.canvas-ui-empty-state,
+.ai-assistant-empty,
+.canvas-run-queue-empty,
+.codex-empty-state,
+.api-platform-empty,
+.spotlight-empty-box,
+.project-empty-card {
+  background: var(--surface) !important;
+  border-color: var(--border-default) !important;
+  color: var(--text-secondary) !important;
+}
+
+.canvas-ui-empty-state h3,
+.ai-assistant-empty h3,
+.canvas-run-queue-empty h3,
+.codex-empty-state h3,
+.api-platform-empty h3,
+.spotlight-empty-box h3 {
+  color: var(--text-primary) !important;
+}
+
+/* Universal Dialogs, Popovers & Context Menus */
+[role="dialog"],
+[role="menu"]:not(.canvas-node-pie-menu__action-layer):not(.canvas-node-pie-menu__mobile-list),
+[role="listbox"],
+.modal-content,
+.popover-content,
+.canvas-context-menu {
+  background-color: var(--surface-elevated) !important;
+  border-color: var(--border-default) !important;
+  color: var(--text-primary) !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7) !important;
+}
+
+.canvas-node-pie-menu__action-layer {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Universal Tooltips */
+[role="tooltip"],
+.canvas-tooltip {
+  background-color: var(--surface-elevated) !important;
+  border: 1px solid var(--border-default) !important;
+  color: var(--text-primary) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* Universal Input Placeholder & Autofill */
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-muted) !important;
+  opacity: 1 !important;
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:hover,
+textarea:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text-primary) !important;
+  -webkit-box-shadow: 0 0 0px 1000px var(--surface-elevated) inset !important;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+/* ==========================================================================
+   7. API Platform & Settings Workspace - High Contrast Obsidian System
+   ========================================================================== */
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) {
+  --text-primary: #F5F7FA;
+  --text-secondary: #A7AFBE;
+  --text-muted: #64748B;
+  --surface: #11141B;
+  --surface-elevated: #181C22;
+  --surface-well: #0E1116;
+  --surface-hover: #1C222E;
+  --border-default: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --accent-ai: #00F59B;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-workspace,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-provider-sidebar,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-settings-panel {
+  background: #11141B !important;
+  color: #F5F7FA !important;
+}
+
+/* Top Tab Switcher (平台列表 / API 预设) */
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-provider-sidebar__nav {
+  background: #0E1116 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-provider-sidebar__nav button {
+  color: #A7AFBE !important;
+  background: transparent !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-provider-sidebar__nav button:hover {
+  color: #F5F7FA !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-provider-sidebar__nav button.is-active {
+  color: #F5F7FA !important;
+  background: #181C22 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+
+/* Headings & Text Contrast */
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-workspace__head h3,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-block__head strong,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-model-detail__head strong,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-validation-item > strong,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-connection__value strong,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-connection__url strong,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .provider-model-discovery__list-summary strong,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .provider-model-discovery__row-text strong,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-capability-row__label strong,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-capability-row__model strong,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-provider-card__copy strong,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-sidebar-group__head strong {
+  color: #F5F7FA !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-workspace__head p,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-block__head small,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-model-detail__head small,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-validation-item > small,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-connection__value small,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .provider-model-discovery__list-summary span,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .provider-model-discovery__row-text small,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-capability-row__label small,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-capability-row__model small,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-capability-row__count,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-provider-card__copy > small,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-sidebar-group__head small,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-model-editor__current > small,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-model-validation span,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-model-validation__autosave {
+  color: #A7AFBE !important;
+}
+
+/* Validation Health Cards */
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-validation-item {
+  background: #181C22 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-validation-item > span,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-autosave {
+  color: #00F59B !important;
+}
+
+/* Buttons */
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-settings-workspace-actions .ghost-button,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-models__head-actions .ghost-button,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-model-test {
+  background: #181C22 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: #F5F7FA !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-settings-workspace-actions .ghost-button:hover,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-models__head-actions .ghost-button:hover:not(:disabled),
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-model-test:hover:not(:disabled) {
+  background: #1C222E !important;
+  border-color: rgba(0, 245, 155, 0.3) !important;
+  color: #FFFFFF !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .danger-button,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-settings-workspace-actions .danger-button {
+  background: rgba(239, 68, 68, 0.12) !important;
+  border: 1px solid rgba(239, 68, 68, 0.3) !important;
+  color: #f87171 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .danger-button:hover,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-settings-workspace-actions .danger-button:hover {
+  background: rgba(239, 68, 68, 0.22) !important;
+  border-color: rgba(239, 68, 68, 0.5) !important;
+  color: #fca5a5 !important;
+}
+
+/* Save / Primary Action Buttons */
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-save-button,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-preset-card__actions .primary-button {
+  background: #00F59B !important;
+  border-color: #00F59B !important;
+  color: #0B0D10 !important;
+  font-weight: 700 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-platform-save-button:hover,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel) .api-preset-card__actions .primary-button:hover {
+  background: #2bfcaa !important;
+  border-color: #2bfcaa !important;
+  color: #0B0D10 !important;
+}
+
 

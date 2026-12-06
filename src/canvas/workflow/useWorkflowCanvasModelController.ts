@@ -8,6 +8,7 @@ import { useToastStore } from '../../store/toastStore';
 import { useWorkflowStore } from '../../store/workflowStore';
 import {
   selectWorkflowCanvasPrefs,
+  selectWorkflowRedoCanvas,
   selectWorkflowUndoCanvas,
   selectWorkflowViewport,
 } from '../../store/workflow/workflowSelectors';
@@ -50,6 +51,7 @@ export function useWorkflowCanvasModelController({
   const setDraggingNodeIds = useCanvasDragStore((state) => state.setDraggingNodeIds);
   const clearDraggingNodeIds = useCanvasDragStore((state) => state.clearDraggingNodeIds);
   const undoCanvas = useWorkflowStore(selectWorkflowUndoCanvas);
+  const redoCanvas = useWorkflowStore(selectWorkflowRedoCanvas);
   const pushToast = useToastStore((state) => state.pushToast);
   const generatedHistoryPanelOpen = useGeneratedHistoryStore((state) => state.panelOpen);
   const setGeneratedHistoryPanelOpen = useGeneratedHistoryStore((state) => state.setPanelOpen);
@@ -161,6 +163,7 @@ export function useWorkflowCanvasModelController({
       setDraggingNodeIds,
       clearDraggingNodeIds,
       undoCanvas,
+      redoCanvas,
       pushToast,
       generatedHistoryPanelOpen,
       setGeneratedHistoryPanelOpen,

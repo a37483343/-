@@ -453,6 +453,67 @@ async function drawImageNode(context: CanvasRenderingContext2D, slot: ResolvedPr
   context.restore();
 }
 
+function drawNodeTopologyPreview(context: CanvasRenderingContext2D, nodes: CanvasNodeData[], edges: CanvasEdgeData[]) {
+  if (!nodes.length) return;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const node of nodes) {
+    const w = node.size?.width ?? 280;
+    const h = node.size?.height ?? 160;
+    minX = Math.min(minX, node.position.x);
+    minY = Math.min(minY, node.position.y);
+    maxX = Math.max(maxX, node.position.x + w);
+    maxY = Math.max(maxY, node.position.y + h);
+  }
+  const graphW = Math.max(1, maxX - minX);
+  const graphH = Math.max(1, maxY - minY);
+  const padding = 24;
+  const availW = PREVIEW_WIDTH - padding * 2;
+  const availH = PREVIEW_HEIGHT - padding * 2;
+  const scale = Math.min(availW / graphW, availH / graphH, 0.45);
+  const offsetX = padding + (availW - graphW * scale) / 2 - minX * scale;
+  const offsetY = padding + (availH - graphH * scale) / 2 - minY * scale;
+
+  context.save();
+  context.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+  context.lineWidth = 1.5;
+  for (const edge of edges) {
+    const from = nodes.find((n) => n.id === edge.fromNodeId);
+    const to = nodes.find((n) => n.id === edge.toNodeId);
+    if (!from || !to) continue;
+    const fromW = from.size?.width ?? 280;
+    const fromH = from.size?.height ?? 160;
+    const toH = to.size?.height ?? 160;
+    const x1 = (from.position.x + fromW) * scale + offsetX;
+    const y1 = (from.position.y + fromH / 2) * scale + offsetY;
+    const x2 = to.position.x * scale + offsetX;
+    const y2 = (to.position.y + toH / 2) * scale + offsetY;
+    const cp = Math.max(18, Math.abs(x2 - x1) / 2);
+    context.beginPath();
+    context.moveTo(x1, y1);
+    context.bezierCurveTo(x1 + cp, y1, x2 - cp, y2, x2, y2);
+    context.stroke();
+  }
+  context.restore();
+
+  context.save();
+  for (const node of nodes) {
+    const w = (node.size?.width ?? 280) * scale;
+    const h = (node.size?.height ?? 160) * scale;
+    const x = node.position.x * scale + offsetX;
+    const y = node.position.y * scale + offsetY;
+    roundedRect(context, x, y, w, h, 5);
+    context.fillStyle = 'rgba(18, 21, 28, 0.92)';
+    context.fill();
+    context.strokeStyle = node.type === 'model-call' ? 'rgba(16, 185, 129, 0.5)' : 'rgba(255, 255, 255, 0.12)';
+    context.lineWidth = 1;
+    context.stroke();
+    roundedRect(context, x, y, w, Math.min(h, 4), 2);
+    context.fillStyle = node.type === 'model-call' ? '#10B981' : node.type === 'image' ? '#38BDF8' : '#A78BFA';
+    context.fill();
+  }
+  context.restore();
+}
+
 export async function createProjectPreview(
   projectId: string,
   stateOverride?: ProjectPreviewState,
@@ -460,6 +521,7 @@ export async function createProjectPreview(
   const state = stateOverride ?? parseProjectState(projectId);
   const nodes = state?.canvasNodes ?? [];
   const edges = state?.canvasEdges ?? [];
+  const totalNodeCount = nodes.length;
   const signature = projectPreviewSignature(nodes, edges);
   const assetSignature = projectPreviewAssetSignature(nodes, edges);
   const cached = previewCache.get(projectId);
@@ -470,7 +532,7 @@ export async function createProjectPreview(
   const slots = await resolveSlots(projectId, collectPreviewSlots(nodes, edges), assetSignature);
   const imageSlots = slots.filter((slot) => slot.assets.length);
   const imageCount = imageSlots.reduce((total, slot) => total + slot.assets.length, 0);
-  if (!imageSlots.length || !imageCount) {
+  if (!totalNodeCount && !imageCount) {
     return { imageCount: 0, nodeCount: 0 };
   }
 
@@ -479,7 +541,7 @@ export async function createProjectPreview(
   canvas.height = PREVIEW_HEIGHT;
   const context = canvas.getContext('2d');
   if (!context) {
-    return { imageCount, nodeCount: imageSlots.length };
+    return { imageCount, nodeCount: totalNodeCount };
   }
 
   drawCanvasBackground(context, {
@@ -491,15 +553,36 @@ export async function createProjectPreview(
     height: PREVIEW_HEIGHT,
   }, 1, 0, 0);
 
-  const tileRects = previewTileRects(imageSlots.length);
-  for (const [index, slot] of imageSlots.entries()) {
-    await drawImageNode(context, slot, tileRects[index]);
+  if (imageSlots.length > 0) {
+    // Single high-definition hero cover image with cinematic gradient overlay
+    const allAssets = imageSlots.flatMap((s) => s.assets);
+    const primaryAsset = allAssets[allAssets.length - 1] ?? allAssets[0];
+    if (primaryAsset) {
+      const heroImage = await loadPreviewImage(primaryAsset);
+      if (heroImage) {
+        context.save();
+        const source = coverImageRect(heroImage, { x: 0, y: 0, width: PREVIEW_WIDTH, height: PREVIEW_HEIGHT });
+        context.drawImage(heroImage, source.sx, source.sy, source.sw, source.sh, 0, 0, PREVIEW_WIDTH, PREVIEW_HEIGHT);
+
+        // Subtle gradient vignette for readability and depth
+        const gradient = context.createLinearGradient(0, 0, 0, PREVIEW_HEIGHT);
+        gradient.addColorStop(0, 'rgba(8, 9, 12, 0.45)');
+        gradient.addColorStop(0.35, 'rgba(8, 9, 12, 0.05)');
+        gradient.addColorStop(0.7, 'rgba(8, 9, 12, 0.2)');
+        gradient.addColorStop(1, 'rgba(8, 9, 12, 0.7)');
+        context.fillStyle = gradient;
+        context.fillRect(0, 0, PREVIEW_WIDTH, PREVIEW_HEIGHT);
+        context.restore();
+      }
+    }
+  } else if (totalNodeCount > 0) {
+    drawNodeTopologyPreview(context, nodes, edges);
   }
 
   return {
     dataUrl: canvas.toDataURL('image/png'),
     imageCount,
-    nodeCount: imageSlots.length,
+    nodeCount: totalNodeCount,
   };
 }
 

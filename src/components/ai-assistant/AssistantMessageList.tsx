@@ -81,6 +81,7 @@ export function AssistantMessageList({
                 <time>{new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
                 <button
                   type="button"
+                  className={`ai-assistant-message-copy-btn ${isCopied ? 'is-copied' : ''}`}
                   title={isCopied ? '已复制' : '复制这条消息'}
                   aria-label={isCopied ? '已复制' : '复制这条消息'}
                   onPointerDown={(event) => event.stopPropagation()}

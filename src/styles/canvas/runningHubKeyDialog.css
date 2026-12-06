@@ -6,7 +6,7 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(245, 246, 248, 0.7);
+  background: rgba(8, 10, 15, 0.75);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
 }
@@ -16,13 +16,11 @@
   width: min(560px, 100%);
   max-height: min(760px, calc(100vh - 48px));
   overflow: auto;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--border-default);
   border-radius: 14px;
-  color: #18191b;
-  background: #ffffff;
-  box-shadow:
-    0 1px 3px rgba(0, 0, 0, 0.02),
-    0 24px 64px -8px rgba(0, 0, 0, 0.08);
+  color: var(--text-primary);
+  background: var(--surface-elevated);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7);
 }
 
 .runninghub-install-dialog {

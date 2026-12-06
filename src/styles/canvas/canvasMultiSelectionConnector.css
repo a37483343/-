@@ -1,12 +1,12 @@
 .canvas-multi-selection-connector {
-  --multi-connect-accent: #4a6b5d;
-  --multi-connect-accent-strong: #242831;
-  --multi-connect-accent-soft: rgba(74, 107, 93, 0.1);
-  --multi-connect-surface: rgba(255, 255, 255, 0.95);
-  --multi-connect-surface-raised: #ffffff;
-  --multi-connect-border: rgba(0, 0, 0, 0.08);
-  --multi-connect-text: #18191b;
-  --multi-connect-muted: #5e6673;
+  --multi-connect-accent: #00F59B;
+  --multi-connect-accent-strong: #EDEDED;
+  --multi-connect-accent-soft: rgba(0, 245, 155, 0.12);
+  --multi-connect-surface: rgba(18, 21, 26, 0.95);
+  --multi-connect-surface-raised: #181C22;
+  --multi-connect-border: rgba(255, 255, 255, 0.08);
+  --multi-connect-text: #EDEDED;
+  --multi-connect-muted: #94A3B8;
   position: absolute;
   z-index: 128;
   box-sizing: border-box;
@@ -33,12 +33,12 @@
   align-items: center;
   justify-content: center;
   padding: 0;
-  border: 1px solid rgba(0, 0, 0, 0.12);
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08));
   border-radius: 50%;
-  background: #ffffff;
+  background: var(--surface-elevated, #171B24);
   box-shadow:
-    0 1px 3px rgba(0, 0, 0, 0.02),
-    0 8px 24px -4px rgba(0, 0, 0, 0.08);
+    0 1px 3px rgba(0, 0, 0, 0.2),
+    0 8px 24px -4px rgba(0, 0, 0, 0.4);
   color: var(--multi-connect-accent-strong);
   font: 700 9px/1 Inter, "Microsoft YaHei", sans-serif;
   cursor: grab;

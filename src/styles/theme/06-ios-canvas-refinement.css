@@ -302,7 +302,8 @@
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 16px;
   padding: 10px 7px;
-  background: rgba(255, 255, 255, 0.95);
+  background: rgba(17, 20, 27, 0.95);
+  border-color: var(--border-default, rgba(255, 255, 255, 0.08));
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.08);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);

@@ -8,8 +8,8 @@ import {
   LayoutTemplate,
   Maximize2,
   MessageSquareText,
-  Orbit,
   Plus,
+  Repeat,
   Search,
   ShoppingBag,
   WandSparkles,
@@ -47,11 +47,11 @@ export interface CanvasNodePieMenuProps {
   onAddText: () => void;
   onAddEcommercePoster: () => void;
   onAddImagePreview: () => void;
-  onAddShotblock: () => void;
   onAddImageGeneration: () => void;
   onAddVideoReferenceTemplate: () => void;
   onAddVideo: () => void;
   onAddAgent: () => void;
+  onAddLoop?: () => void;
   onFitScreen: () => void;
   onPaste: () => void;
   onClose: () => void;
@@ -63,11 +63,11 @@ const iconByActionId: Record<CanvasNodePieActionId, LucideIcon> = {
   'image-generation': WandSparkles,
   video: Clapperboard,
   agent: Bot,
-  shotblock: Orbit,
   text: MessageSquareText,
   templates: LayoutTemplate,
   'ecommerce-poster': ShoppingBag,
   'video-reference': Workflow,
+  loop: Repeat,
   paste: Clipboard,
   'fit-screen': Maximize2,
 };
@@ -103,11 +103,11 @@ export function CanvasNodePieMenu({
   onAddText,
   onAddEcommercePoster,
   onAddImagePreview,
-  onAddShotblock,
   onAddImageGeneration,
   onAddVideoReferenceTemplate,
   onAddVideo,
   onAddAgent,
+  onAddLoop,
   onFitScreen,
   onPaste,
   onClose,
@@ -128,7 +128,7 @@ export function CanvasNodePieMenu({
     'image-generation': onAddImageGeneration,
     video: onAddVideo,
     agent: onAddAgent,
-    shotblock: onAddShotblock,
+    loop: onAddLoop ?? onAddText,
     text: onAddText,
     'ecommerce-poster': onAddEcommercePoster,
     'video-reference': onAddVideoReferenceTemplate,
@@ -139,7 +139,7 @@ export function CanvasNodePieMenu({
     onAddEcommercePoster,
     onAddImageGeneration,
     onAddImagePreview,
-    onAddShotblock,
+    onAddLoop,
     onAddText,
     onAddVideo,
     onAddVideoReferenceTemplate,

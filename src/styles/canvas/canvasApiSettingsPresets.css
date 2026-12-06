@@ -10,8 +10,8 @@
 
 :is(.workflow-canvas, .workspace-settings-panel) .api-cloud-provider-workspace {
   --business-surface: #ffffff;
-  --business-surface-soft: #f8fafc;
-  --business-ink: #18191b;
+  --business-surface-soft: var(--surface, #11141B);
+  --business-ink: var(--text-primary, #EDEDED);
   --business-muted: #5e6673;
   --business-border: rgba(0, 0, 0, 0.08);
   --business-green: #4a6b5d;
@@ -324,16 +324,18 @@
 }
 
 :is(.workflow-canvas, .workspace-settings-panel) .api-preset-card__actions .primary-button {
-  border-color: #f2f5f3 !important;
-  color: #141618 !important;
-  background: #f2f5f3 !important;
+  border-color: var(--accent-ai, #00F59B) !important;
+  color: #0B0D10 !important;
+  background: var(--accent-ai, #00F59B) !important;
   box-shadow: none !important;
+  font-weight: 700 !important;
 }
 
 :is(.workflow-canvas, .workspace-settings-panel) .api-preset-card__actions .primary-button:hover,
 :is(.workflow-canvas, .workspace-settings-panel) .api-preset-card__actions .primary-button:focus-visible {
-  border-color: #ffffff !important;
-  background: #ffffff !important;
+  border-color: var(--border-focus, #4ADE80) !important;
+  background: var(--accent-ai, #4ADE80) !important;
+  color: #080A0F !important;
 }
 
 @media (max-width: 980px) {

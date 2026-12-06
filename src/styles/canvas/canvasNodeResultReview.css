@@ -13,11 +13,11 @@
   gap: 6px;
   min-height: 34px;
   padding: 0 11px;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--border-default);
   border-radius: 8px;
-  color: #18191b;
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 8px 24px -4px rgba(0, 0, 0, 0.08);
+  color: var(--text-primary);
+  background: rgba(17, 20, 27, 0.9);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
   font: inherit;
   font-size: 11px;
   font-weight: 600;
@@ -29,14 +29,14 @@
 
 .workflow-canvas .node-result-review-trigger:hover,
 .workflow-canvas .node-result-review-trigger:focus-visible {
-  border-color: rgba(36, 40, 49, 0.25);
-  color: #18191b;
-  background: #ffffff;
+  border-color: var(--border-focus);
+  color: var(--text-primary);
+  background: var(--surface-hover);
 }
 
 .workflow-canvas .node-result-review-trigger:focus-visible,
 .workflow-canvas .node-result-review input:focus-visible {
-  outline: 2px solid rgba(36, 40, 49, 0.3);
+  outline: 2px solid var(--accent-ai);
   outline-offset: 2px;
 }
 
@@ -51,8 +51,8 @@
 
 .workflow-canvas .node-result-review {
   z-index: 9;
-  color: #18191b;
-  background: #ffffff;
+  color: var(--text-primary);
+  background: var(--surface);
 }
 
 .workflow-canvas .canvas-node.is-result-review-open > .node-delete-button {
@@ -65,7 +65,7 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: #ffffff;
+  background: var(--surface);
 }
 
 .workflow-canvas .node-result-review__image.is-result {
@@ -98,11 +98,11 @@
   align-items: center;
   min-height: 22px;
   padding: 0 8px;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--border-default);
   border-radius: 16px;
-  color: #18191b;
-  background: rgba(255, 255, 255, 0.85);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  color: var(--text-primary);
+  background: rgba(17, 20, 27, 0.85);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
   font-size: 9px;
   font-weight: 650;
   backdrop-filter: blur(8px);
@@ -113,7 +113,7 @@
 
 .workflow-canvas .node-result-review:hover .node-result-review__badges span,
 .workflow-canvas .node-result-review:focus-within .node-result-review__badges span {
-  background: rgba(255, 255, 255, 0.98);
+  background: rgba(17, 20, 27, 0.98);
   opacity: 1;
 }
 
@@ -123,7 +123,7 @@
   top: 0;
   bottom: 0;
   width: 1px;
-  background: rgba(36, 40, 49, 0.4);
+  background: var(--border-hover);
   pointer-events: none;
 }
 
@@ -136,11 +136,11 @@
   justify-content: center;
   width: 34px;
   height: 34px;
-  border: 1px solid rgba(0, 0, 0, 0.12);
+  border: 1px solid var(--border-focus);
   border-radius: 50%;
-  color: #18191b;
-  background: #ffffff;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+  color: var(--text-primary);
+  background: var(--surface-elevated);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
   transform: translate(-50%, -50%);
 }
 
@@ -162,10 +162,10 @@
   top: 10px;
   left: 50%;
   padding: 5px 9px;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--border-default);
   border-radius: 16px;
-  color: #5e6673;
-  background: rgba(255, 255, 255, 0.9);
+  color: var(--text-secondary);
+  background: rgba(17, 20, 27, 0.9);
   font-size: 9.5px;
   transform: translateX(-50%);
   white-space: nowrap;

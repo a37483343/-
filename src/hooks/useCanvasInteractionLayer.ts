@@ -377,15 +377,21 @@ export function useCanvasInteractionLayer({
 
   const clearDraggingNodes = useCallback(() => {
     nodeElementByIdRef.current.forEach((element) => {
+      const wasDragging = element.classList.contains('is-live-dragging') || element.classList.contains('is-dragging');
       element.classList.remove('is-live-dragging', 'is-dragging');
       element.style.removeProperty('will-change');
       nodeCardElement(element)?.classList.remove('is-dragging-node', 'is-lightweight-drag-node');
+      if (wasDragging) {
+        element.classList.add('is-settling');
+        window.setTimeout(() => {
+          element.classList.remove('is-settling');
+        }, 360);
+      }
     });
     dragGhostLayerRef.current?.remove();
     dragGhostLayerRef.current = null;
     dragGhostNodeIdsRef.current.clear();
   }, []);
-
   const applyNodePreviewSizes = useCallback((previewSizes: Map<string, CanvasSize>) => {
     previewSizesRef.current = previewSizes;
     previewSizes.forEach((size, id) => {

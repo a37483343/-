@@ -145,11 +145,11 @@ export function useWorkflowCanvasOverlayLayerProps({
       onAddText: () => addNode('text'),
       onAddEcommercePoster: () => addNode(ECOMMERCE_POSTER_NODE_TYPE),
       onAddImagePreview: () => addImagePreviewNode(),
-      onAddShotblock: () => addNode('shotblock'),
       onAddImageGeneration: () => addImageGenerationNode(),
       onAddVideoReferenceTemplate: () => addVideoReferenceTemplate(),
       onAddVideo: () => addNode('video'),
       onAddAgent: () => addNode('agent'),
+      onAddLoop: () => addNode('loop'),
       onFitScreen: () => {
         stableActions.stableFitCanvasContent();
         closeCreateMenu();

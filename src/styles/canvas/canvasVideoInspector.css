@@ -23,14 +23,14 @@
   max-height: none !important;
   display: flex !important;
   flex-direction: column;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08));
   border-right: 0;
   border-bottom: 0;
   border-radius: 16px 0 0;
   padding: 0 !important;
-  background: rgba(255, 255, 255, 0.95) !important;
-  box-shadow: -28px 0 80px rgba(0, 0, 0, 0.08) !important;
-  color: #18191b !important;
+  background: var(--surface-elevated, #171B24) !important;
+  box-shadow: -28px 0 80px rgba(0, 0, 0, 0.5) !important;
+  color: var(--text-primary, #F5F7FA) !important;
   overflow: hidden;
   isolation: isolate;
 }

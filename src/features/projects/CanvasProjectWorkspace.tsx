@@ -1,5 +1,25 @@
-import { ArrowRight, Download, FolderOpen, Image as ImageIcon, Layers, Pencil, Play, Plus, Search, Sparkles, Trash2, Upload, Video, Workflow } from 'lucide-react';
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import {
+  ArrowRight,
+  Download,
+  Film,
+  FolderOpen,
+  Image as ImageIcon,
+  Layers,
+  LayoutGrid,
+  Palette,
+  Pencil,
+  Play,
+  Plus,
+  Search,
+  ShoppingBag,
+  Sparkles,
+  Trash2,
+  Upload,
+  Video,
+  Workflow,
+  Zap,
+} from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { ToastViewport } from '../../components/ToastViewport';
 import type { Project } from '../../types';
 import { CANVAS_PROJECT_PACKAGE_EXTENSION } from '../../utils/canvasProjectPackage';
@@ -19,18 +39,29 @@ function formatProjectUpdatedAt(timestamp: number) {
 }
 
 const PALETTE_GRADIENTS = [
-  'linear-gradient(135deg, #eef2f5 0%, #dce4ed 100%)',
-  'linear-gradient(135deg, #f4f0ea 0%, #e6dcd0 100%)',
-  'linear-gradient(135deg, #eaf2ed 0%, #d7e6dc 100%)',
-  'linear-gradient(135deg, #f2eff5 0%, #e2d8eb 100%)',
-  'linear-gradient(135deg, #f6f0ee 0%, #eadbd7 100%)',
-  'linear-gradient(135deg, #edf3f4 0%, #d7e4e7 100%)',
+  'linear-gradient(135deg, #181C24 0%, #101217 100%)',
+  'linear-gradient(135deg, #16201B 0%, #0E1512 100%)',
+  'linear-gradient(135deg, #171E26 0%, #0D131A 100%)',
+  'linear-gradient(135deg, #1E1724 0%, #130E18 100%)',
+  'linear-gradient(135deg, #221C18 0%, #15110E 100%)',
+  'linear-gradient(135deg, #182224 0%, #0E1517 100%)',
+];
+
+const PROMPT_SUGGESTIONS = [
+  '✨ 赛博朋克雨夜街道，电影级体积光',
+  '🌿 极简微距生态摄影，8K自然光',
+  '🛍️ 高端护肤品大理石静物商业广告',
+  '🎬 史诗科幻太空探索，虚幻5渲染',
 ];
 
 interface CanvasProjectWorkspaceProps {
   projects: Project[];
   currentProjectId?: string;
-  onCreateProject: () => void;
+  onCreateProject: (options?: {
+    name?: string;
+    initialPrompt?: string;
+    template?: 'text-to-image' | 'video-flow' | 'ecommerce' | 'blank';
+  }) => void;
   onImportProjectPackage: (file: File) => void;
   onOpenAssetLibrary: () => void;
   onOpenCanvasWorkspace: (projectId: string) => void;
@@ -82,6 +113,7 @@ export function CanvasProjectWorkspace({
   onOpenCanvasWorkspace,
   onOpenImageStudio,
   onOpenVideoStudio,
+  onEnterProject,
   onRenameProject,
   onExportProject,
   onDeleteProject,
@@ -92,6 +124,7 @@ export function CanvasProjectWorkspace({
   const [editingId, setEditingId] = useState<string>();
   const [draftName, setDraftName] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [activeFilter, setActiveFilter] = useState<'all' | 'with-images' | 'recent'>('all');
 
   // ⌘K / Ctrl+K hotkey to focus search bar
   useEffect(() => {
@@ -122,18 +155,59 @@ export function CanvasProjectWorkspace({
     setEditingId(undefined);
   }
 
-  const filteredProjects = projects.filter((p) => 
-    !searchQuery.trim() || p.name.toLowerCase().includes(searchQuery.toLowerCase().trim())
-  );
+  const filteredProjects = useMemo(() => {
+    let list = projects;
+    if (activeFilter === 'with-images') {
+      list = list.filter((p) => (previewByProject[p.id]?.imageCount ?? 0) > 0);
+    }
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase().trim();
+      list = list.filter((p) => p.name.toLowerCase().includes(q));
+    }
+    return list;
+  }, [projects, activeFilter, searchQuery, previewByProject]);
+
+  function handleOpenProject(projectId: string) {
+    if (onEnterProject) {
+      onEnterProject(projectId);
+    } else {
+      onOpenCanvasWorkspace(projectId);
+    }
+  }
 
   function handleSearchKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'Enter') {
-      if (filteredProjects.length > 0) {
-        onOpenCanvasWorkspace(filteredProjects[0].id);
-      } else if (searchQuery.trim()) {
-        onCreateProject();
+      const query = searchQuery.trim();
+      if (!query) return;
+      const exactMatch = filteredProjects.find((p) => p.name.toLowerCase() === query.toLowerCase());
+      if (exactMatch) {
+        handleOpenProject(exactMatch.id);
+      } else if (filteredProjects.length === 1) {
+        handleOpenProject(filteredProjects[0].id);
+      } else {
+        onCreateProject({
+          name: query.length > 24 ? query.slice(0, 24) + '...' : query,
+          initialPrompt: query,
+          template: 'text-to-image',
+        });
       }
     }
+  }
+
+  function handleSuggestionClick(prompt: string) {
+    const shortName = prompt.replace(/^[^\w\u4e00-\u9fa5]+/, '').slice(0, 16);
+    onCreateProject({
+      name: shortName,
+      initialPrompt: prompt,
+      template: 'text-to-image',
+    });
+  }
+
+  function handleTemplateClick(template: 'text-to-image' | 'video-flow' | 'ecommerce' | 'blank', title: string) {
+    onCreateProject({
+      name: `${title} #${projects.length + 1}`,
+      template,
+    });
   }
 
   return (
@@ -142,22 +216,34 @@ export function CanvasProjectWorkspace({
 
       {/* Top Floating Mini Utilities */}
       <div className="spotlight-top-utils">
-        <button className="spotlight-mini-btn" type="button" onClick={onOpenAssetLibrary}>
-          <Layers size={13} />素材资产库
-        </button>
+        <div className="spotlight-brand-pill">
+          <span className="spotlight-brand-dot" />
+          <span>AI Creative Workspace</span>
+        </div>
+        <div className="spotlight-top-actions">
+          <button className="spotlight-mini-btn" type="button" onClick={onOpenAssetLibrary}>
+            <Layers size={13} />素材资产库
+          </button>
+          <button className="spotlight-mini-btn" type="button" onClick={() => importRef.current?.click()}>
+            <Upload size={13} />导入工程
+          </button>
+          <button className="spotlight-mini-btn spotlight-mini-btn--primary" type="button" onClick={() => onCreateProject()}>
+            <Plus size={13} />新建画布
+          </button>
+        </div>
       </div>
 
       <div className="spotlight-center-container">
         {/* 1. Center Brand & Ambient Glow Header */}
         <header className="spotlight-brand-header">
           <div className="spotlight-logo-wrap">
-            <img className="spotlight-brand-logo" src="/brand-mark.svg" alt="潮丸 Flow AI" draggable={false} />
+            <img className="spotlight-brand-logo" src="/brand-mark.svg" alt="AI Creative Workspace" draggable={false} />
           </div>
-          <h1 className="spotlight-brand-title">潮丸 Flow AI 画布</h1>
+          <h1 className="spotlight-brand-title">你想创造什么？</h1>
           <p className="spotlight-brand-subtitle">
-            聚焦灵感，让视觉想法沿着节点自然生长
+            AI Creative Workspace · 自由无限画布 · 节点与模型流式编排
             <span className="spotlight-status-badge">
-              <i className="spotlight-status-dot" />本地就绪
+              <i className="spotlight-status-dot" />AI Native
             </span>
           </p>
         </header>
@@ -168,68 +254,94 @@ export function CanvasProjectWorkspace({
           <input
             ref={searchInputRef}
             className="spotlight-command-input"
-            placeholder="搜索项目名称，或按 Enter 直接开启创作..."
+            placeholder="输入创意灵感，按 ↵ 自动创建工作流，或搜索工程..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onKeyDown={handleSearchKeyDown}
           />
           <div className="spotlight-command-keys">
             <span className="spotlight-key-badge">⌘ K</span>
-            <span className="spotlight-key-badge">↵</span>
+            <span className="spotlight-key-badge">↵ 生成</span>
           </div>
         </div>
 
-        {/* 3. Three Quick Action Tiles */}
-        <div className="spotlight-action-tiles">
+        {/* 2.1 Inspiration Chips (Single row with smooth overflow) */}
+        <div className="spotlight-inspiration-chips">
+          <span className="spotlight-inspiration-label">灵感探索</span>
+          <div className="spotlight-chips-scroll">
+            {PROMPT_SUGGESTIONS.map((item) => (
+              <button
+                key={item}
+                type="button"
+                className="spotlight-chip"
+                onClick={() => handleSuggestionClick(item)}
+              >
+                {item}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* 3. Starter Templates (4 Tiles - Unified Frosted Dark Glass) */}
+        <div className="spotlight-starter-templates">
           <div
-            className="spotlight-tile spotlight-tile--primary"
+            className="spotlight-template-tile spotlight-template-tile--featured"
             role="button"
             tabIndex={0}
-            onClick={onCreateProject}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onCreateProject(); }}
+            onClick={() => handleTemplateClick('text-to-image', '文生图流水线')}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleTemplateClick('text-to-image', '文生图流水线'); }}
           >
-            <div className="spotlight-tile-icon"><Plus size={20} /></div>
+            <div className="spotlight-tile-icon spotlight-tile-icon--emerald"><Sparkles size={17} /></div>
             <div className="spotlight-tile-info">
-              <strong>新建空白画布</strong>
-              <small>自由节点无限创作</small>
+              <strong>文生图流水线</strong>
+              <small>提示词 → 图像模型 → 结果预览</small>
             </div>
-            <ArrowRight size={15} className="spotlight-tile-arrow" />
+            <ArrowRight size={13} className="spotlight-tile-arrow" />
           </div>
 
           <div
-            className="spotlight-tile"
+            className="spotlight-template-tile"
             role="button"
             tabIndex={0}
-            onClick={() => {
-              if (projects.length > 0) onOpenImageStudio(projects[0].id);
-              else onCreateProject();
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                if (projects.length > 0) onOpenImageStudio(projects[0].id);
-                else onCreateProject();
-              }
-            }}
+            onClick={() => handleTemplateClick('video-flow', '分镜脚本与视频')}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleTemplateClick('video-flow', '分镜脚本与视频'); }}
           >
-            <div className="spotlight-tile-icon spotlight-tile-icon--sage"><ImageIcon size={18} /></div>
+            <div className="spotlight-tile-icon spotlight-tile-icon--purple"><Film size={17} /></div>
             <div className="spotlight-tile-info">
-              <strong>图片生成流</strong>
-              <small>提示词 → 图像预设</small>
+              <strong>分镜脚本与视频</strong>
+              <small>剧本编排 → 镜头拆解 → 视频生成</small>
             </div>
+            <ArrowRight size={13} className="spotlight-tile-arrow" />
           </div>
 
           <div
-            className="spotlight-tile"
+            className="spotlight-template-tile"
             role="button"
             tabIndex={0}
-            onClick={() => importRef.current?.click()}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') importRef.current?.click(); }}
+            onClick={() => handleTemplateClick('ecommerce', '电商商拍设计')}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleTemplateClick('ecommerce', '电商商拍设计'); }}
           >
-            <div className="spotlight-tile-icon spotlight-tile-icon--amber"><Upload size={18} /></div>
+            <div className="spotlight-tile-icon spotlight-tile-icon--amber"><ShoppingBag size={17} /></div>
             <div className="spotlight-tile-info">
-              <strong>导入工程包</strong>
-              <small>从本地恢复工作流</small>
+              <strong>电商商拍设计</strong>
+              <small>主体抠图 → 背景重绘 → 海报排版</small>
             </div>
+            <ArrowRight size={13} className="spotlight-tile-arrow" />
+          </div>
+
+          <div
+            className="spotlight-template-tile"
+            role="button"
+            tabIndex={0}
+            onClick={() => handleTemplateClick('blank', '空白无限画布')}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleTemplateClick('blank', '空白无限画布'); }}
+          >
+            <div className="spotlight-tile-icon spotlight-tile-icon--cyan"><Workflow size={17} /></div>
+            <div className="spotlight-tile-info">
+              <strong>空白无限画布</strong>
+              <small>自由添加任意节点与连线</small>
+            </div>
+            <ArrowRight size={13} className="spotlight-tile-arrow" />
           </div>
         </div>
 
@@ -239,111 +351,194 @@ export function CanvasProjectWorkspace({
             <div className="spotlight-projects-title-wrap">
               <Sparkles size={14} className="spotlight-sparkle-icon" />
               <h2 id="spotlight-projects-title">最近活跃工程</h2>
+              <div className="spotlight-filter-tabs">
+                <button
+                  type="button"
+                  className={`spotlight-tab-btn ${activeFilter === 'all' ? 'is-active' : ''}`}
+                  onClick={() => setActiveFilter('all')}
+                >
+                  全部 ({projects.length})
+                </button>
+                <button
+                  type="button"
+                  className={`spotlight-tab-btn ${activeFilter === 'with-images' ? 'is-active' : ''}`}
+                  onClick={() => setActiveFilter('with-images')}
+                >
+                  含生图 ({projects.filter((p) => (previewByProject[p.id]?.imageCount ?? 0) > 0).length})
+                </button>
+              </div>
             </div>
             <span className="spotlight-projects-count">
-              {filteredProjects.length ? `共 ${filteredProjects.length} 个本地项目` : '暂无项目'}
+              {filteredProjects.length ? `显示 ${filteredProjects.length} 个工程` : '暂无匹配项目'}
             </span>
           </header>
 
-          <div className="spotlight-grid">
-            {filteredProjects.map((project, index) => {
-              const editing = editingId === project.id;
-              const preview = previewByProject[project.id];
-              const bgGradient = PALETTE_GRADIENTS[index % PALETTE_GRADIENTS.length];
-
-              return (
+          {filteredProjects.length === 0 ? (
+            <div className="spotlight-empty-state">
+              <Workflow size={36} className="spotlight-empty-icon" />
+              <p className="spotlight-empty-text">
+                {searchQuery ? `未找到与 “${searchQuery}” 相关的工程` : '暂无工程，立即开始你的创作'}
+              </p>
+              <button
+                type="button"
+                className="spotlight-mini-btn spotlight-mini-btn--primary"
+                onClick={() => onCreateProject({ name: searchQuery.trim() || undefined, initialPrompt: searchQuery.trim() || undefined })}
+              >
+                <Plus size={13} />新建画布
+              </button>
+            </div>
+          ) : (
+            <div className="spotlight-grid">
+              {/* First Card: Quick Blank Canvas Creation */}
+              {!searchQuery.trim() && activeFilter === 'all' && (
                 <article
-                  className="spotlight-card"
-                  key={project.id}
-                  onClick={() => !editing && onOpenCanvasWorkspace(project.id)}
+                  className="spotlight-card spotlight-card--create"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => onCreateProject({ template: 'blank' })}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onCreateProject({ template: 'blank' }); }}
                 >
-                  <div className="spotlight-card-thumb" style={{ background: bgGradient }}>
-                    {preview?.dataUrl ? (
-                      <img className="spotlight-card-img" src={preview.dataUrl} alt="" draggable={false} />
-                    ) : (
-                      <Workflow size={24} className="spotlight-card-icon" />
-                    )}
-                    <span className="spotlight-card-node-pill">
-                      {preview?.nodeCount ?? 0} Nodes
-                    </span>
+                  <div className="spotlight-card-thumb spotlight-card-thumb--create">
+                    <div className="spotlight-create-dash-box">
+                      <div className="spotlight-create-icon-ring">
+                        <Plus size={22} className="spotlight-create-icon" />
+                      </div>
+                      <span className="spotlight-create-label">创建空白画布</span>
+                    </div>
                   </div>
-
                   <div className="spotlight-card-body">
                     <div className="spotlight-card-content">
-                      {editing ? (
-                        <input
-                          className="spotlight-rename-input"
-                          value={draftName}
-                          autoFocus
-                          onClick={(e) => e.stopPropagation()}
-                          onChange={(e) => setDraftName(e.target.value)}
-                          onKeyDown={(e) => {
-                            e.stopPropagation();
-                            if (e.key === 'Enter') commitRename(project);
-                            if (e.key === 'Escape') setEditingId(undefined);
-                          }}
-                          onBlur={() => commitRename(project)}
-                        />
-                      ) : (
-                        <h3 className="spotlight-card-title" title={project.name}>
-                          {project.name}
-                        </h3>
-                      )}
-                      <p className="spotlight-card-time">
-                        {formatProjectUpdatedAt(project.updatedAt)}
-                        {preview?.imageCount ? ` · ${preview.imageCount} 张生成结果` : ''}
-                      </p>
-                    </div>
-
-                    {/* Quick Hover Toolbar */}
-                    <div className="spotlight-card-tools" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        type="button"
-                        title="重命名项目"
-                        aria-label={`重命名项目：${project.name}`}
-                        onClick={() => editing ? commitRename(project) : beginRename(project)}
-                      >
-                        <Pencil size={12} />
-                      </button>
-                      <button
-                        type="button"
-                        title="生图工作台"
-                        aria-label={`生图工作台：${project.name}`}
-                        onClick={() => onOpenImageStudio(project.id)}
-                      >
-                        <ImageIcon size={12} />
-                      </button>
-                      <button
-                        type="button"
-                        title="视频工作台"
-                        aria-label={`视频工作台：${project.name}`}
-                        onClick={() => onOpenVideoStudio(project.id)}
-                      >
-                        <Video size={12} />
-                      </button>
-                      <button
-                        type="button"
-                        title="导出项目包"
-                        aria-label={`导出项目：${project.name}`}
-                        onClick={() => onExportProject(project.id)}
-                      >
-                        <Download size={12} />
-                      </button>
-                      <button
-                        className="is-danger"
-                        type="button"
-                        title="删除项目"
-                        aria-label={`删除项目：${project.name}`}
-                        onClick={() => onDeleteProject(project.id)}
-                      >
-                        <Trash2 size={12} />
-                      </button>
+                      <h3 className="spotlight-card-title">全新工作区</h3>
+                      <p className="spotlight-card-time">自由添加任意模型与节点</p>
                     </div>
                   </div>
                 </article>
-              );
-            })}
-          </div>
+              )}
+
+              {filteredProjects.map((project, index) => {
+                const editing = editingId === project.id;
+                const preview = previewByProject[project.id];
+                const bgGradient = PALETTE_GRADIENTS[index % PALETTE_GRADIENTS.length];
+
+                return (
+                  <article
+                    className="spotlight-card"
+                    key={project.id}
+                    onClick={() => !editing && handleOpenProject(project.id)}
+                  >
+                    {/* 16:9 Cinema-style Thumb with Hero Preview */}
+                    <div className="spotlight-card-thumb" style={{ background: bgGradient }}>
+                      {preview?.dataUrl ? (
+                        <img className="spotlight-card-img" src={preview.dataUrl} alt="" draggable={false} />
+                      ) : (
+                        <div className="spotlight-card-thumb-fallback">
+                          <Workflow size={24} className="spotlight-card-icon" />
+                          <span className="spotlight-card-thumb-label">点击进入画布</span>
+                        </div>
+                      )}
+
+                      {/* Top Badges */}
+                      <div className="spotlight-card-badge-row">
+                        <span className="spotlight-card-node-pill">
+                          <Workflow size={10} /> {preview?.nodeCount ?? 0} Nodes
+                        </span>
+                        {(preview?.imageCount ?? 0) > 0 && (
+                          <span className="spotlight-card-image-pill">
+                            <ImageIcon size={10} /> {preview?.imageCount}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Hover Overlay with Enter Action */}
+                      <div className="spotlight-card-hover-overlay" onClick={() => !editing && handleOpenProject(project.id)}>
+                        <span className="spotlight-card-hover-action">
+                          进入画布 <ArrowRight size={12} />
+                        </span>
+                      </div>
+
+                      {/* Floating Action Capsule (Revealed on Hover) */}
+                      <div className="spotlight-card-floating-tools" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          className="spotlight-tool-btn"
+                          title="重命名项目"
+                          aria-label={`重命名项目：${project.name}`}
+                          onClick={() => editing ? commitRename(project) : beginRename(project)}
+                        >
+                          <Pencil size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          className="spotlight-tool-btn"
+                          title="生图工作台"
+                          aria-label={`生图工作台：${project.name}`}
+                          onClick={() => onOpenImageStudio(project.id)}
+                        >
+                          <ImageIcon size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          className="spotlight-tool-btn"
+                          title="视频工作台"
+                          aria-label={`视频工作台：${project.name}`}
+                          onClick={() => onOpenVideoStudio(project.id)}
+                        >
+                          <Video size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          className="spotlight-tool-btn"
+                          title="导出项目包"
+                          aria-label={`导出项目：${project.name}`}
+                          onClick={() => onExportProject(project.id)}
+                        >
+                          <Download size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          className="spotlight-tool-btn is-danger"
+                          title="删除项目"
+                          aria-label={`删除项目：${project.name}`}
+                          onClick={() => onDeleteProject(project.id)}
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Card Meta Body: Clean, modern hierarchy */}
+                    <div className="spotlight-card-body">
+                      <div className="spotlight-card-content">
+                        {editing ? (
+                          <input
+                            className="spotlight-rename-input"
+                            value={draftName}
+                            autoFocus
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) => setDraftName(e.target.value)}
+                            onKeyDown={(e) => {
+                              e.stopPropagation();
+                              if (e.key === 'Enter') commitRename(project);
+                              if (e.key === 'Escape') setEditingId(undefined);
+                            }}
+                            onBlur={() => commitRename(project)}
+                          />
+                        ) : (
+                          <h3 className="spotlight-card-title" title={project.name}>
+                            {project.name}
+                          </h3>
+                        )}
+                        <p className="spotlight-card-time">
+                          {formatProjectUpdatedAt(project.updatedAt)}
+                          {preview?.imageCount ? ` · ${preview.imageCount} 张生成图` : ''}
+                        </p>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </section>
       </div>
 

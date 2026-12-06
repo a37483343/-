@@ -139,6 +139,7 @@ export function WorkflowCanvasRootView({
         onContextMenu={onContextMenu}
         data-testid="workflow-canvas"
         data-canvas-surface="canvas-root"
+        data-canvas-mode={canvasPrefs.viewMode ?? 'Canvas'}
         onDragOver={onDragOver}
         onDragLeave={onDragLeave}
         onDrop={onDrop}

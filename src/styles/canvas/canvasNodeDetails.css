@@ -1032,7 +1032,7 @@ html[data-canvas-theme="dark"] .workflow-canvas.workflow-canvas .node-position.i
   overflow: auto !important;
   border: 1px solid rgba(0, 0, 0, 0.08) !important;
   border-radius: 12px !important;
-  background: rgba(255, 255, 255, 0.96) !important;
+  background: var(--surface-elevated, #171B24) !important;
   backdrop-filter: blur(24px) saturate(180%) !important;
   -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
   box-shadow:
@@ -1049,7 +1049,7 @@ html[data-canvas-theme="dark"] .workflow-canvas.workflow-canvas .node-position.i
   border: 1px solid transparent !important;
   border-radius: 8px !important;
   padding: 8px 10px !important;
-  color: #18191b !important;
+  color: var(--text-primary, #EDEDED) !important;
   background: transparent !important;
   cursor: pointer !important;
   transition: background-color 140ms ease, border-color 140ms ease;
@@ -1058,13 +1058,13 @@ html[data-canvas-theme="dark"] .workflow-canvas.workflow-canvas .node-position.i
 .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-menu button:hover,
 .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-menu button:focus-visible {
   border-color: rgba(0, 0, 0, 0.08) !important;
-  background: #f1f3f5 !important;
+  background: var(--surface-hover, #1C222E) !important;
 }
 
 .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-menu button.is-selected {
   border: 1px solid rgba(36, 40, 49, 0.25) !important;
-  color: #18191b !important;
-  background: #f8fafc !important;
+  color: var(--accent-ai, #00F59B) !important;
+  background: var(--surface, #11141B) !important;
 }
 
 .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-option-text {
@@ -1076,11 +1076,11 @@ html[data-canvas-theme="dark"] .workflow-canvas.workflow-canvas .node-position.i
   font-size: 12px !important;
   font-weight: 600 !important;
   line-height: 1.15 !important;
-  color: #18191b !important;
+  color: var(--text-primary, #EDEDED) !important;
 }
 
 .workflow-canvas.workflow-canvas .canvas-node.generator-node.generator-node--image:is(.is-selected, .selected) .generator-model-option-text small {
-  color: #5e6673 !important;
+  color: var(--text-secondary, #94A3B8) !important;
   font-size: 11px !important;
   font-weight: 400 !important;
   line-height: 1.2 !important;

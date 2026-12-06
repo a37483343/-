@@ -1,5 +1,6 @@
 export type ProviderType =
   | 'openai-compatible'
+  | 'grok'
   | 'deepseek'
   | 'glm'
   | 'gemini'

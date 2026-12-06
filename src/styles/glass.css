@@ -224,7 +224,7 @@ body.reduce-transparency .glass-panel,
 body.reduce-transparency .glass-button,
 .is-low-effects .glass-panel,
 .is-interacting .glass-panel {
-  background: #ffffff;
+  background: var(--surface, #11141B);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
@@ -254,7 +254,7 @@ body.reduce-motion *::after {
 
 @supports not ((backdrop-filter: blur(10px)) or (-webkit-backdrop-filter: blur(10px))) {
   .glass-panel {
-    background: #ffffff;
+    background: var(--surface, #11141B);
   }
 }
 

@@ -29,7 +29,7 @@ function hasAiAssistantTextSelection() {
 }
 
 function shouldIgnoreCanvasKeyboardShortcut(target: EventTarget | null) {
-  if (typeof document !== 'undefined' && document.querySelector('.image-edit-workspace, .shotblock-workspace-overlay')) {
+  if (typeof document !== 'undefined' && document.querySelector('.image-edit-workspace')) {
     return true;
   }
   return isEditableShortcutTarget(target) || isAiAssistantTarget(target) || hasAiAssistantTextSelection();
@@ -42,7 +42,7 @@ export function shouldIgnoreSpacePanShortcut(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) {
     return false;
   }
-  return Boolean(target.closest('button, [role="button"], input, textarea, select, a, .canvas-float, .canvas-menu, .image-preview-modal, .image-edit-workspace, .shotblock-workspace-overlay'));
+  return Boolean(target.closest('button, [role="button"], input, textarea, select, a, .canvas-float, .canvas-menu, .image-preview-modal, .image-edit-workspace'));
 }
 
 export function isSpaceKeyEvent(event: KeyboardEvent) {
@@ -56,6 +56,12 @@ export function useCanvasKeyboardShortcuts({
   pasteCanvasClipboard,
   pasteImageFromClipboard,
   undoCanvas,
+  redoCanvas,
+  selectAllNodes,
+  duplicateSelection,
+  zoomIn,
+  zoomOut,
+  resetZoom,
 }: {
   canvasRef: RefObject<HTMLDivElement | null>;
   copyCanvasSelection: () => boolean;
@@ -63,42 +69,90 @@ export function useCanvasKeyboardShortcuts({
   pasteCanvasClipboard: () => boolean;
   pasteImageFromClipboard: (event: ClipboardEvent) => void;
   undoCanvas: () => boolean;
+  redoCanvas?: () => boolean;
+  selectAllNodes?: () => void;
+  duplicateSelection?: () => void;
+  zoomIn?: () => void;
+  zoomOut?: () => void;
+  resetZoom?: () => void;
 }) {
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (shouldIgnoreCanvasKeyboardShortcut(event.target)) {
         return;
       }
-      const isUndoShortcut = event.ctrlKey &&
-        !event.altKey &&
-        !event.metaKey &&
-        !event.shiftKey &&
-        (event.code === 'KeyZ' || event.key.toLowerCase() === 'z');
+      const isMod = event.ctrlKey || event.metaKey;
+
+      // Redo: Cmd/Ctrl + Shift + Z OR Ctrl + Y
+      const isRedoShortcut = (isMod && event.shiftKey && !event.altKey && (event.code === 'KeyZ' || event.key.toLowerCase() === 'z')) ||
+        (!event.metaKey && event.ctrlKey && !event.shiftKey && !event.altKey && (event.code === 'KeyY' || event.key.toLowerCase() === 'y'));
+      if (isRedoShortcut) {
+        event.preventDefault();
+        redoCanvas?.();
+        return;
+      }
+
+      // Undo: Cmd/Ctrl + Z
+      const isUndoShortcut = isMod && !event.shiftKey && !event.altKey && (event.code === 'KeyZ' || event.key.toLowerCase() === 'z');
       if (isUndoShortcut) {
         event.preventDefault();
         undoCanvas();
         return;
       }
-      const isCopyShortcut = event.ctrlKey &&
-        !event.altKey &&
-        !event.metaKey &&
-        !event.shiftKey &&
-        (event.code === 'KeyC' || event.key.toLowerCase() === 'c');
+
+      // Select All: Cmd/Ctrl + A
+      const isSelectAllShortcut = isMod && !event.shiftKey && !event.altKey && (event.code === 'KeyA' || event.key.toLowerCase() === 'a');
+      if (isSelectAllShortcut && selectAllNodes) {
+        event.preventDefault();
+        selectAllNodes();
+        return;
+      }
+
+      // Duplicate: Cmd/Ctrl + D
+      const isDuplicateShortcut = isMod && !event.shiftKey && !event.altKey && (event.code === 'KeyD' || event.key.toLowerCase() === 'd');
+      if (isDuplicateShortcut && duplicateSelection) {
+        event.preventDefault();
+        duplicateSelection();
+        return;
+      }
+
+      // Copy: Cmd/Ctrl + C
+      const isCopyShortcut = isMod && !event.shiftKey && !event.altKey && (event.code === 'KeyC' || event.key.toLowerCase() === 'c');
       if (isCopyShortcut) {
         if (copyCanvasSelection()) {
           event.preventDefault();
         }
         return;
       }
-      const isPasteShortcut = event.ctrlKey &&
-        !event.altKey &&
-        !event.metaKey &&
-        !event.shiftKey &&
-        (event.code === 'KeyV' || event.key.toLowerCase() === 'v');
+
+      // Paste: Cmd/Ctrl + V
+      const isPasteShortcut = isMod && !event.shiftKey && !event.altKey && (event.code === 'KeyV' || event.key.toLowerCase() === 'v');
       if (isPasteShortcut && pasteCanvasClipboard()) {
         event.preventDefault();
         return;
       }
+
+      // Zoom In: Cmd/Ctrl + '=' or '+'
+      if (isMod && (event.key === '=' || event.key === '+') && zoomIn) {
+        event.preventDefault();
+        zoomIn();
+        return;
+      }
+
+      // Zoom Out: Cmd/Ctrl + '-'
+      if (isMod && event.key === '-' && zoomOut) {
+        event.preventDefault();
+        zoomOut();
+        return;
+      }
+
+      // Zoom to Fit / Reset: Cmd/Ctrl + '0'
+      if (isMod && event.key === '0' && resetZoom) {
+        event.preventDefault();
+        resetZoom();
+        return;
+      }
+
       if (event.key !== 'Delete' && event.key !== 'Backspace') {
         return;
       }
@@ -108,9 +162,6 @@ export function useCanvasKeyboardShortcuts({
 
     function handlePaste(event: ClipboardEvent) {
       if (!canvasRef.current) {
-        return;
-      }
-      if (document.querySelector('.shotblock-workspace-overlay')) {
         return;
       }
       if (isEditableShortcutTarget(event.target) || isAiAssistantTarget(event.target)) {
@@ -125,5 +176,18 @@ export function useCanvasKeyboardShortcuts({
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('paste', handlePaste);
     };
-  }, [canvasRef, copyCanvasSelection, deleteSelectedCanvasItems, pasteCanvasClipboard, pasteImageFromClipboard, undoCanvas]);
+  }, [
+    canvasRef,
+    copyCanvasSelection,
+    deleteSelectedCanvasItems,
+    duplicateSelection,
+    pasteCanvasClipboard,
+    pasteImageFromClipboard,
+    redoCanvas,
+    resetZoom,
+    selectAllNodes,
+    undoCanvas,
+    zoomIn,
+    zoomOut,
+  ]);
 }

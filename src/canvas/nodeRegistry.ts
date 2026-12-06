@@ -9,6 +9,7 @@ import { PORTS } from './nodes/ports';
 import { createCanvasNodeDefinitions } from './nodes/registry';
 import { runAgent } from './nodes/agent';
 import { runGenerator } from './nodes/generator';
+import { runLoopNode } from './nodes/loop/loopNodeExecutor';
 import { runVideoNode } from './nodes/video';
 
 export { PORTS } from './nodes/ports';
@@ -16,6 +17,7 @@ export { PORTS } from './nodes/ports';
 const nodeDefinitions = createCanvasNodeDefinitions({
   runAgent,
   runGenerator,
+  runLoop: runLoopNode,
   runMetaInstruction: runMetaInstructionNode,
   runVideo: runVideoNode,
 });
@@ -59,6 +61,31 @@ export function inferEdgePorts(edge: Pick<CanvasEdgeData, 'type'>, fromNode?: Ca
   }
   if (edge.type === 'text-result') {
     return { fromPortId: PORTS.generatorTextOut, toPortId: PORTS.textIn };
+  }
+
+  if (toNode?.type === 'loop') {
+    const hasImageOut = Boolean(
+      fromNode &&
+        (getPortDefinition(fromNode, PORTS.imageOut, 'output') ||
+          getPortDefinition(fromNode, PORTS.generatorImagesOut, 'output')),
+    );
+    return {
+      fromPortId: hasImageOut
+        ? getPortDefinition(fromNode!, PORTS.generatorImagesOut, 'output')
+          ? PORTS.generatorImagesOut
+          : PORTS.imageOut
+        : getDefaultOutputPort(fromNode!)?.id ?? PORTS.textOut,
+      toPortId: hasImageOut ? PORTS.imageIn : PORTS.textIn,
+    };
+  }
+
+  if (fromNode?.type === 'loop') {
+    if (toNode && getPortDefinition(toNode, PORTS.generatorPromptIn, 'input')) {
+      return { fromPortId: PORTS.textOut, toPortId: PORTS.generatorPromptIn };
+    }
+    if (toNode && getPortDefinition(toNode, PORTS.generatorReferencesIn, 'input')) {
+      return { fromPortId: PORTS.imageOut, toPortId: PORTS.generatorReferencesIn };
+    }
   }
 
   return {

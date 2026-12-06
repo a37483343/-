@@ -1,12 +1,12 @@
 .video-pro-shell {
-  --video-pro-bg: #f5f6f8;
-  --video-pro-surface: #ffffff;
-  --video-pro-surface-raised: #f8fafc;
-  --video-pro-border: rgba(0, 0, 0, 0.08);
-  --video-pro-border-strong: rgba(0, 0, 0, 0.16);
-  --video-pro-text: #18191b;
-  --video-pro-muted: #5e6673;
-  --video-pro-accent: #242831;
+  --video-pro-bg: var(--background-primary);
+  --video-pro-surface: var(--surface);
+  --video-pro-surface-raised: var(--surface-elevated);
+  --video-pro-border: var(--border-default);
+  --video-pro-border-strong: var(--border-hover);
+  --video-pro-text: var(--text-primary);
+  --video-pro-muted: var(--text-secondary);
+  --video-pro-accent: var(--accent-ai);
   position: relative;
   z-index: 1;
   display: grid;
@@ -196,7 +196,7 @@
   background: transparent;
   font-size: 12px;
   font-weight: 850;
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 .video-pro-provider-picker select:focus {
@@ -204,8 +204,8 @@
 }
 
 .video-pro-provider-picker select option {
-  color: #18191b;
-  background: #ffffff;
+  color: var(--text-primary, #F5F7FA);
+  background: var(--surface-elevated, #171B24);
 }
 
 .video-pro-model-picker > span {
@@ -225,7 +225,7 @@
   background: transparent;
   font-size: 12px;
   font-weight: 850;
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 .video-pro-model-picker select:focus {
@@ -233,8 +233,8 @@
 }
 
 .video-pro-model-picker select option {
-  color: #18191b;
-  background: #ffffff;
+  color: var(--text-primary, #F5F7FA);
+  background: var(--surface-elevated, #171B24);
 }
 
 
@@ -1205,10 +1205,10 @@
   border-radius: 8px;
   padding: 0 10px;
   color: var(--video-pro-text);
-  background: #ffffff;
+  background: var(--surface-elevated, #171B24);
   font-size: 11px;
   font-weight: 600;
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 

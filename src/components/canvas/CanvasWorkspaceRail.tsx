@@ -2,16 +2,19 @@ import {
   BookOpen,
   Clapperboard,
   FolderKanban,
+  History,
   Image as ImageIcon,
   Library,
   MessageSquareText,
   Plus,
+  Repeat,
   Settings2,
   ShoppingBag,
   Upload,
   Workflow,
 } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useGeneratedHistoryStore } from '../../store/generatedHistoryStore';
 
 export type WorkspaceView = 'canvas' | 'image' | 'video' | 'assets' | 'knowledge' | 'settings';
 
@@ -34,6 +37,7 @@ interface CanvasWorkspaceRailProps {
   onCreateImageNode?: () => void;
   onCreateVideoNode?: () => void;
   onCreatePromptNode?: () => void;
+  onCreateLoopNode?: () => void;
   onCreateEcommercePoster?: () => void;
   onCreateVideoReferenceTemplate?: () => void;
   onImportImage?: () => void;
@@ -48,6 +52,15 @@ interface QuickAction {
   run: () => void;
 }
 
+interface RailButtonProps {
+  label: string;
+  title?: string;
+  active?: boolean;
+  testId?: string;
+  children: ReactNode;
+  onClick: () => void;
+}
+
 function RailButton({
   label,
   title,
@@ -55,19 +68,12 @@ function RailButton({
   testId,
   children,
   onClick,
-}: {
-  label: string;
-  title?: string;
-  active?: boolean;
-  testId: string;
-  children: ReactNode;
-  onClick: () => void;
-}) {
+}: RailButtonProps) {
   return (
     <button
+      type="button"
       className={`canvas-workspace-rail-button ${active ? 'is-active' : ''}`}
       data-testid={testId}
-      type="button"
       title={title ?? label}
       aria-label={title ?? label}
       aria-current={active ? 'page' : undefined}
@@ -98,11 +104,14 @@ export const CanvasWorkspaceRail = memo(function CanvasWorkspaceRail({
   onCreateImageNode,
   onCreateVideoNode,
   onCreatePromptNode,
+  onCreateLoopNode,
   onCreateEcommercePoster,
   onCreateVideoReferenceTemplate,
   onImportImage,
 }: CanvasWorkspaceRailProps) {
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
+  const historyOpen = useGeneratedHistoryStore((state) => state.panelOpen);
+  const setHistoryOpen = useGeneratedHistoryStore((state) => state.setPanelOpen);
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const firstActionRef = useRef<HTMLButtonElement | null>(null);
 
@@ -167,10 +176,18 @@ export const CanvasWorkspaceRail = memo(function CanvasWorkspaceRail({
         icon: <MessageSquareText size={17} />,
         run: onCreatePromptNode,
       } : undefined,
+      onCreateLoopNode ? {
+        id: 'loop-node',
+        label: '循环批处理节点',
+        detail: '多轮循环与图片/提示词批次控制',
+        shortcut: 'L',
+        icon: <Repeat size={17} />,
+        run: onCreateLoopNode,
+      } : undefined,
       onCreateEcommercePoster ? {
         id: 'ecommerce-node',
-        label: '电商海报',
-        detail: '创建电商视觉工作流节点',
+        label: '电商海报链路',
+        detail: '创建一键商品图处理链路',
         icon: <ShoppingBag size={17} />,
         run: onCreateEcommercePoster,
       } : undefined,
@@ -258,7 +275,7 @@ export const CanvasWorkspaceRail = memo(function CanvasWorkspaceRail({
             testId="canvas-workspace-open-projects"
             onClick={onOpenProjects}
           >
-            <FolderKanban size={19} />
+            <FolderKanban size={20} />
           </RailButton>
           <RailButton
             label="新建"
@@ -280,13 +297,13 @@ export const CanvasWorkspaceRail = memo(function CanvasWorkspaceRail({
             testId="canvas-workspace-open-canvas"
             onClick={activeView === 'canvas' && onOpenCanvasSwitcher ? onOpenCanvasSwitcher : onOpenCanvas}
           >
-            <Workflow size={19} />
+            <Workflow size={20} />
           </RailButton>
           <RailButton label="视频" active={activeView === 'video'} testId="canvas-workspace-open-video" onClick={onOpenVideoStudio}>
-            <Clapperboard size={19} />
+            <Clapperboard size={20} />
           </RailButton>
           <RailButton label="素材" active={activeView === 'assets'} testId="canvas-workspace-assets" onClick={onOpenAssetLibrary}>
-            <Library size={19} />
+            <Library size={20} />
           </RailButton>
           <RailButton
             label="知识"
@@ -294,17 +311,25 @@ export const CanvasWorkspaceRail = memo(function CanvasWorkspaceRail({
             testId="canvas-workspace-knowledge"
             onClick={onOpenKnowledge}
           >
-            <BookOpen size={19} />
+            <BookOpen size={20} />
+          </RailButton>
+          <RailButton
+            label="历史"
+            active={historyOpen}
+            testId="canvas-workspace-history"
+            onClick={() => setHistoryOpen(!historyOpen)}
+          >
+            <History size={20} />
           </RailButton>
         </div>
         <div className="canvas-workspace-rail-footer">
           <RailButton
-            label="API设置"
+            label="API 设置"
             active={activeView === 'settings' || apiSettingsOpen}
             testId="canvas-workspace-api-settings"
             onClick={onOpenSettings}
           >
-            <Settings2 size={19} />
+            <Settings2 size={20} />
           </RailButton>
         </div>
       </aside>
@@ -322,8 +347,11 @@ export const CanvasWorkspaceRail = memo(function CanvasWorkspaceRail({
               role="menuitem"
               onClick={() => runQuickAction(action.run)}
             >
-              {action.icon}
-              <span><strong>{action.label}</strong><small>{action.detail}</small></span>
+              <span className="canvas-quick-create-icon" aria-hidden="true">{action.icon}</span>
+              <div>
+                <strong>{action.label}</strong>
+                <small>{action.detail}</small>
+              </div>
               {action.shortcut ? <kbd>{action.shortcut}</kbd> : null}
             </button>
           ))}

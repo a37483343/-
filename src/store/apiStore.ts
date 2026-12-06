@@ -34,6 +34,14 @@ export const PROVIDER_META: Record<
     officialUrl: 'https://platform.openai.com/api-keys',
     docsUrl: 'https://platform.openai.com/docs',
   },
+  grok: {
+    apiLabel: 'Grok / xAI API',
+    label: 'Grok / xAI',
+    defaultBaseUrl: 'https://api.x.ai/v1',
+    defaultModel: 'grok-3-latest',
+    officialUrl: 'https://console.x.ai/',
+    docsUrl: 'https://docs.x.ai/docs',
+  },
   deepseek: {
     apiLabel: 'DeepSeek API',
     label: 'DeepSeek',
@@ -143,6 +151,7 @@ interface ApiStore extends PersistedState {
 
 const defaultProfileIds: Partial<Record<ProviderType, string>> = {
   'openai-compatible': 'openai-main',
+  grok: 'grok-main',
   anthropic: 'anthropic-main',
   gemini: 'gemini-main',
   deepseek: 'deepseek-main',

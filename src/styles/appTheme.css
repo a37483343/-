@@ -1,30 +1,30 @@
-/* Application-level Morandi light theme tokens. */
+/* Application-level Dark Theme Tokens */
 :root {
-  --app-bg: #f5f6f8;
-  --app-canvas: #f5f6f8;
-  --app-surface: #ffffff;
-  --app-surface-soft: #f8f9fa;
-  --app-surface-raised: #ffffff;
-  --app-border: rgba(0, 0, 0, 0.08);
-  --app-border-strong: rgba(0, 0, 0, 0.16);
-  --app-text: #18191b;
-  --app-text-secondary: #4b5563;
-  --app-text-muted: #8a94a4;
-  --app-primary: #242831;
-  --app-primary-hover: #323844;
-  --app-primary-soft: rgba(36, 40, 49, 0.08);
-  --app-primary-contrast: #ffffff;
-  --app-success: #4a6b5d;
-  --app-accent-indigo: #4f6785;
-  --app-accent-violet: #6f5e7c;
-  --app-accent-cyan: #4d7c8a;
-  --app-accent-amber: #9c7738;
-  --app-accent-rose: #9e5854;
-  --app-warning: #9c7738;
-  --app-danger: #9e5854;
-  --app-focus-ring: rgba(36, 40, 49, 0.22);
-  --app-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.03);
-  --app-shadow-md: 0 2px 6px rgba(0, 0, 0, 0.03), 0 12px 32px -4px rgba(0, 0, 0, 0.08);
+  --app-bg: var(--background-canvas);
+  --app-canvas: var(--background-canvas);
+  --app-surface: var(--surface);
+  --app-surface-soft: var(--surface-elevated);
+  --app-surface-raised: var(--surface-elevated);
+  --app-border: var(--border-default);
+  --app-border-strong: var(--border-hover);
+  --app-text: var(--text-primary);
+  --app-text-secondary: var(--text-secondary);
+  --app-text-muted: var(--text-muted);
+  --app-primary: var(--accent-ai);
+  --app-primary-hover: #00DF8D;
+  --app-primary-soft: var(--accent-ai-subtle);
+  --app-primary-contrast: #080A0F;
+  --app-success: var(--accent-success);
+  --app-accent-indigo: #6366F1;
+  --app-accent-violet: #8B5CF6;
+  --app-accent-cyan: #00C2FF;
+  --app-accent-amber: #F59E0B;
+  --app-accent-rose: #EF4444;
+  --app-warning: #F59E0B;
+  --app-danger: #EF4444;
+  --app-focus-ring: rgba(74, 222, 128, 0.35);
+  --app-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4);
+  --app-shadow-md: 0 8px 24px -4px rgba(0, 0, 0, 0.6);
 
   /* UX Motion Physics & Spring Easing Tokens */
   --ease-spring-smooth: cubic-bezier(0.16, 1, 0.3, 1);
@@ -49,29 +49,30 @@
                   opacity var(--duration-normal) var(--ease-spring-smooth);
 }
 
-/* Universal Light Form Controls & Dropdown Lists */
+/* Universal Dark Form Controls & Dropdown Lists */
 select,
 option,
 optgroup,
 datalist {
-  color-scheme: light !important;
-  background-color: #ffffff !important;
-  color: #18191b !important;
+  color-scheme: dark !important;
+  background-color: var(--surface-elevated) !important;
+  color: var(--text-primary) !important;
   font-family: inherit;
+  border-color: var(--border-default) !important;
 }
 
 option:hover,
 option:focus,
 option:active,
 option:checked {
-  background-color: #f1f3f5 !important;
-  color: #18191b !important;
+  background-color: var(--surface-hover) !important;
+  color: var(--accent-ai) !important;
 }
 
 .workflow-canvas select,
 .workflow-canvas .canvas-ui-select-shell select,
 .workflow-canvas .generator-select-shell select {
-  color-scheme: light !important;
+  color-scheme: dark !important;
   background: transparent !important;
   color: transparent !important;
 }
@@ -79,9 +80,9 @@ option:checked {
 .workflow-canvas select option,
 .workflow-canvas .canvas-ui-select-shell select option,
 .workflow-canvas .generator-select-shell select option {
-  color-scheme: light !important;
-  background-color: #ffffff !important;
-  color: #18191b !important;
+  color-scheme: dark !important;
+  background-color: var(--surface-elevated) !important;
+  color: var(--text-primary) !important;
   padding: 6px 10px !important;
 }
 
@@ -91,11 +92,11 @@ option:checked {
 /* Workspace destinations keep identical text metrics across every page shell. */
 #root .canvas-workspace-navigation .canvas-workspace-rail-button {
   font-family: var(--font-ui-sans, "Noto Sans SC Variable", "Noto Sans SC", system-ui, sans-serif) !important;
-  font-size: 10px !important;
+  font-size: 11.5px !important;
   font-style: normal !important;
-  font-weight: 700 !important;
-  line-height: 15px !important;
-  letter-spacing: 0 !important;
+  font-weight: 650 !important;
+  line-height: 1.25 !important;
+  letter-spacing: 0.01em !important;
   font-synthesis: none;
 }
 
@@ -205,23 +206,24 @@ option:checked {
 .workflow-canvas .canvas-node,
 .workflow-canvas .node-position {
   transition:
-    box-shadow 0.24s var(--morandi-spring),
-    border-color 0.18s ease,
-    transform 0.2s var(--morandi-spring),
-    opacity 0.2s ease !important;
+    box-shadow var(--motion-duration-fast) var(--motion-ease-spring-smooth),
+    border-color var(--motion-duration-fast) ease,
+    transform var(--motion-duration-fast) var(--motion-ease-spring-snappy),
+    opacity var(--motion-duration-fast) ease !important;
 }
 
 .workflow-canvas .canvas-node:hover {
-  box-shadow:
-    0 1px 3px rgba(0, 0, 0, 0.02),
-    0 12px 32px -6px rgba(0, 0, 0, 0.08),
-    0 24px 56px -12px rgba(0, 0, 0, 0.04) !important;
+  box-shadow: var(--motion-shadow-node-hover) !important;
+  border-color: rgba(0, 245, 155, 0.45) !important;
 }
 
 .workflow-canvas .canvas-node.is-dragging,
 .workflow-canvas .node-position.is-dragging {
   cursor: grabbing !important;
   transition: none !important;
+  box-shadow: var(--motion-shadow-node-drag) !important;
+  transform: scale(1.02) !important;
+  z-index: 100 !important;
 }
 
 /* 2. Generator Attached Control Dock Entrance & Exit */
@@ -249,6 +251,7 @@ option:checked {
 }
 
 /* 3. Popovers, Menus, & Dropdown Animations */
+.workflow-canvas .connection-action-menu,
 .workflow-canvas .generator-model-menu,
 .workflow-canvas .canvas-pan-settings-popover,
 .workflow-canvas .canvas-api-settings-popover,

@@ -43,7 +43,7 @@ input,
 select,
 textarea {
   color: var(--text-main);
-  background: #ffffff;
+  background: #181C22;
   border: 1px solid var(--border-soft);
   border-radius: 8px;
 }
@@ -51,15 +51,15 @@ textarea {
 input:focus,
 select:focus,
 textarea:focus {
-  border-color: #242831;
-  box-shadow: 0 0 0 3px rgba(36, 40, 49, 0.1);
+  border-color: #00F59B;
+  box-shadow: 0 0 0 3px rgba(0, 245, 155, 0.15);
 }
 
 .primary-button,
 .tab-button.is-active {
   border: 0;
-  color: #ffffff;
-  background: #242831;
+  color: #0B0D10;
+  background: #00F59B;
 }
 
 .free-node.is-running {

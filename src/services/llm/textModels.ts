@@ -11,6 +11,7 @@ export const DEFAULT_TEXT_MODEL = 'gpt-5.5';
 
 export const TEXT_MODEL_OPTIONS: TextModelOption[] = [
   { label: 'GPT5.5', model: 'gpt-5.5', providerType: 'openai-compatible' },
+  { label: 'Grok', model: 'grok-3-latest', providerType: 'grok' },
   { label: 'Claude Opus', model: 'claude-opus-4-7', providerType: 'anthropic' },
   { label: 'Gemini', model: 'gemini-3.1-pro-preview', providerType: 'gemini' },
   { label: 'DeepSeek', model: 'deepseek-v4-pro', providerType: 'deepseek' },
@@ -20,6 +21,7 @@ export const TEXT_MODEL_OPTIONS: TextModelOption[] = [
 
 export const PROVIDER_TEXT_MODEL_PRESETS: Record<ProviderType, string[]> = {
   'openai-compatible': ['gpt-5.5'],
+  grok: ['grok-3-latest'],
   anthropic: ['claude-opus-4-7'],
   gemini: ['gemini-3.1-pro-preview'],
   deepseek: ['deepseek-v4-pro'],

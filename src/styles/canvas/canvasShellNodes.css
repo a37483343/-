@@ -1,25 +1,46 @@
 .workflow-canvas .canvas-node {
   overflow: visible !important;
-  border: 1px solid var(--miro-border) !important;
-  border-radius: 16px !important;
-  background: var(--miro-node-action) !important;
-  color: var(--miro-ink) !important;
-  box-shadow: var(--miro-shadow) !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  animation: none !important;
-  transition: border-color 140ms ease, box-shadow 160ms ease;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 14px !important;
+  background: #12151A !important;
+  color: #EDEDED !important;
+  box-shadow: var(--motion-shadow-node-idle) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  transition: transform var(--motion-duration-fast) var(--motion-ease-spring-smooth),
+              border-color var(--motion-duration-fast) var(--motion-ease-spring-smooth),
+              box-shadow var(--motion-duration-fast) var(--motion-ease-spring-smooth);
 }
 
 .workflow-canvas .canvas-node:hover {
-  border-color: var(--miro-border-strong) !important;
-  box-shadow: var(--miro-shadow-strong) !important;
+  transform: scale(1.01);
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  box-shadow: var(--motion-shadow-node-hover) !important;
+}
+
+/* Drag Start & Dragging Elevation */
+.workflow-canvas .node-position.is-live-dragging,
+.workflow-canvas .node-position.is-dragging {
+  z-index: 75 !important;
+}
+
+.workflow-canvas .node-position.is-live-dragging > .canvas-node,
+.workflow-canvas .node-position.is-dragging > .canvas-node {
+  transform: scale(1.03) !important;
+  border-color: rgba(0, 245, 155, 0.45) !important;
+  box-shadow: var(--motion-shadow-node-drag) !important;
+  transition: none !important;
+}
+
+/* Drop Spring Settle Bounce */
+.workflow-canvas .node-position.is-settling > .canvas-node {
+  animation: nodeSettleBounce var(--motion-duration-slow) var(--motion-ease-spring-bounce) forwards !important;
 }
 
 .workflow-canvas .canvas-node.is-selected,
 .workflow-canvas .canvas-node.selected {
-  border-color: #242831 !important;
-  box-shadow: 0 0 0 2px #242831, 0 8px 24px rgba(0, 0, 0, 0.08) !important;
+  border-color: #00F59B !important;
+  box-shadow: var(--motion-shadow-node-selected) !important;
   outline: none !important;
 }
 
@@ -36,50 +57,83 @@
 
 .workflow-canvas .canvas-node.generator-node.is-selected .node-preview-stage,
 .workflow-canvas .canvas-node.generator-node.selected .node-preview-stage {
-  border-color: #242831 !important;
-  border-radius: 16px !important;
+  border-color: #00F59B !important;
+  border-radius: 14px !important;
   overflow: hidden !important;
-  box-shadow: 0 0 0 2px #242831, 0 8px 24px rgba(0, 0, 0, 0.08) !important;
-  clip-path: inset(0 round var(--canvas-radius-node)) !important;
+  box-shadow: 0 0 0 1px #00F59B, 0 12px 32px -4px rgba(0, 245, 155, 0.25) !important;
+  clip-path: inset(0 round 14px) !important;
 }
 
 .workflow-canvas .canvas-node.is-connect-target {
-  border-color: var(--miro-blue) !important;
-  box-shadow: 0 0 0 3px var(--miro-blue-soft), var(--miro-shadow-strong) !important;
+  border-color: #00C2FF !important;
+  box-shadow: 0 0 0 2px #00C2FF, 0 0 20px rgba(0, 194, 255, 0.35) !important;
+}
+
+@keyframes nodeEnergyPulse {
+  0%, 100% {
+    border-color: #00F59B;
+    box-shadow: 0 0 0 1px #00F59B, 0 0 24px -2px rgba(0, 245, 155, 0.45);
+  }
+  50% {
+    border-color: rgba(0, 245, 155, 0.4);
+    box-shadow: 0 0 0 1px rgba(0, 245, 155, 0.2), 0 0 12px -2px rgba(0, 245, 155, 0.15);
+  }
+}
+
+/* 6-State Visual Feedback System */
+.workflow-canvas .canvas-node.canvas-node--status-idle,
+.workflow-canvas .canvas-node.is-idle {
+  animation: nodeBreathingGlow 4s ease-in-out infinite !important;
+}
+
+.workflow-canvas .canvas-node.canvas-node--status-processing,
+.workflow-canvas .canvas-node.is-processing {
+  border-color: #00C2FF !important;
+  box-shadow: 0 0 0 1px #00C2FF, 0 0 20px -2px rgba(0, 194, 255, 0.45) !important;
+  animation: nodeEnergyPulse 1.8s ease-in-out infinite !important;
+}
+
+.workflow-canvas .canvas-node.canvas-node--status-thinking,
+.workflow-canvas .canvas-node.is-thinking {
+  border-color: #8B5CF6 !important;
+  box-shadow: 0 0 0 1px #8B5CF6, 0 0 22px -2px rgba(139, 92, 246, 0.45) !important;
+  animation: nodeEnergyPulse 1.4s ease-in-out infinite !important;
 }
 
 .workflow-canvas .canvas-node.is-running,
-.workflow-canvas .canvas-node.is-generating {
-  border-color: var(--miro-yellow) !important;
+.workflow-canvas .canvas-node.is-generating,
+.workflow-canvas .canvas-node.canvas-node--status-generating,
+.workflow-canvas .canvas-node.canvas-node--status-running {
+  border-color: #00F59B !important;
+  animation: nodeGeneratingAurora 2s linear infinite !important;
 }
 
-.workflow-canvas .canvas-node.is-success {
-  border-color: rgba(33, 166, 122, 0.58) !important;
+.workflow-canvas .canvas-node.is-success,
+.workflow-canvas .canvas-node.canvas-node--status-success {
+  border-color: #00F59B !important;
+  animation: nodeSuccessPulseWave 1s var(--motion-ease-spring-bounce) forwards !important;
 }
 
-.workflow-canvas .canvas-node.is-error {
-  border-color: rgba(230, 83, 83, 0.62) !important;
+.workflow-canvas .canvas-node.is-error,
+.workflow-canvas .canvas-node.canvas-node--status-error {
+  border-color: rgba(239, 68, 68, 0.85) !important;
+  box-shadow: 0 0 0 1.5px rgba(239, 68, 68, 0.5), 0 0 20px rgba(239, 68, 68, 0.35) !important;
+  animation: nodeInvalidShake 0.4s ease-in-out !important;
 }
 
 .workflow-canvas .free-node--prompt,
-.workflow-canvas .canvas-node.free-node--prompt,
-.workflow-canvas .free-node--text,
-.workflow-canvas .canvas-node.free-node--text {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.32), transparent 46px),
-    var(--miro-node-prompt) !important;
+.workflow-canvas .canvas-node.free-node--prompt {
+  background: linear-gradient(180deg, rgba(0, 245, 155, 0.04), transparent 48px), #12151A !important;
 }
 
 .workflow-canvas .free-node--text,
 .workflow-canvas .canvas-node.free-node--text {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.32), transparent 46px),
-    var(--miro-node-text) !important;
+  background: linear-gradient(180deg, rgba(0, 194, 255, 0.04), transparent 48px), #12151A !important;
 }
 
 .workflow-canvas .free-node--image,
 .workflow-canvas .free-node--result {
-  background: var(--miro-node-media) !important;
+  background: #12151A !important;
 }
 
 .workflow-canvas .node-position.is-selected > .canvas-node.free-node--image,

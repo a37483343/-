@@ -94,6 +94,7 @@ export interface RootViewTopbarParams {
   systemAnnouncement: SystemAnnouncement;
   apiSettingsOpen: boolean;
   setAiAssistantCollapsed: (collapsed: boolean) => void;
+  aiAssistantCollapsed?: boolean;
   layoutInspectorOpen?: boolean;
   layoutIssueCount?: number;
   onAutoLayout?: () => void;

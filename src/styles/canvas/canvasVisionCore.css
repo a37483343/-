@@ -1421,21 +1421,21 @@
 .workflow-canvas.theme-dark .canvas-node:hover .connection-handle.is-passive-handle,
 .workflow-canvas.theme-dark .connection-handle.is-passive-handle:hover {
   opacity: 1 !important;
-  background: #ffffff !important;
+  background: var(--surface-elevated, #171B24) !important;
   border-color: #242831 !important;
 }
 
 .workflow-canvas.theme-dark .connection-handle.is-passive-handle {
-  background: #ffffff !important;
+  background: var(--surface-elevated, #171B24) !important;
   border: 2px solid #5e6673 !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12) !important;
 }
 
 .workflow-canvas.theme-dark .connection-handle.is-selected-handle {
   opacity: 1 !important;
-  background: #ffffff !important;
+  background: var(--surface-elevated, #171B24) !important;
   border: 1px solid rgba(0, 0, 0, 0.16) !important;
-  color: #18191b !important;
+  color: var(--text-primary, #F5F7FA) !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.08) !important;
 }
 
@@ -1446,24 +1446,24 @@
 #root .workflow-canvas.theme-dark .canvas-topbar > .canvas-brand,
 #root .workflow-canvas.theme-dark .canvas-topbar .canvas-topbar-toolstrip,
 #root .workflow-canvas.theme-dark .canvas-topbar > .canvas-topbar-actions {
-  border-color: rgba(0, 0, 0, 0.08) !important;
-  background: rgba(255, 255, 255, 0.85) !important;
+  border-color: var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  background: rgba(17, 20, 27, 0.85) !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 16px 48px -8px rgba(0, 0, 0, 0.08) !important;
   backdrop-filter: blur(24px) saturate(180%) !important;
   -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
 }
 
 .workflow-canvas.theme-dark .canvas-workspace-rail-button {
-  color: #5e6673 !important;
+  color: var(--text-secondary, #A7AFBE) !important;
 }
 
 .workflow-canvas.theme-dark .canvas-workspace-rail-button:hover {
-  color: #18191b !important;
+  color: var(--text-primary, #F5F7FA) !important;
   background: rgba(0, 0, 0, 0.04) !important;
 }
 
 .workflow-canvas.theme-dark .canvas-workspace-rail-button.is-active {
-  color: #18191b !important;
+  color: var(--text-primary, #F5F7FA) !important;
   background: rgba(36, 40, 49, 0.08) !important;
 }
 
@@ -1476,9 +1476,9 @@
 .workflow-canvas.theme-dark .ghost-button,
 .workflow-canvas.theme-dark .compact-button,
 .workflow-canvas.theme-dark button.icon-button {
-  border-color: rgba(0, 0, 0, 0.08) !important;
-  color: #18191b !important;
-  background: #ffffff !important;
+  border-color: var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  color: var(--text-primary, #F5F7FA) !important;
+  background: var(--surface-elevated, #171B24) !important;
 }
 
 .workflow-canvas.theme-dark .glass-button--primary {
@@ -1496,8 +1496,8 @@
 .workflow-canvas.theme-dark .canvas-minimap,
 .workflow-canvas.theme-dark .canvas-zoom,
 .workflow-canvas.theme-dark .canvas-bottom-right-hud > .canvas-hud-panel {
-  border-color: rgba(0, 0, 0, 0.08) !important;
-  background: rgba(255, 255, 255, 0.9) !important;
+  border-color: var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  background: rgba(17, 20, 27, 0.9) !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 16px 48px -8px rgba(0, 0, 0, 0.08) !important;
   backdrop-filter: blur(24px) saturate(180%) !important;
   -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
@@ -1509,12 +1509,12 @@
   --canvas-minimap-selected-fill: rgba(36, 40, 49, 0.72);
   --canvas-minimap-selected-border: #242831;
   --canvas-minimap-edge-stroke: rgba(60, 68, 80, 0.3);
-  background: #f8fafc !important;
+  background: var(--surface, #11141B) !important;
 }
 
 .workflow-canvas.theme-dark .canvas-minimap,
 .workflow-canvas.theme-dark .canvas-zoom {
-  background: rgba(255, 255, 255, 0.9) !important;
+  background: rgba(17, 20, 27, 0.9) !important;
 }
 
 /* Align the API island with the zoom island as one bottom-left HUD group. */
@@ -1547,7 +1547,7 @@
 
 .workflow-canvas.theme-dark .canvas-zoom > span {
   min-width: 48px;
-  color: #18191b;
+  color: var(--text-primary, #EDEDED);
   font-size: 12px;
   font-weight: 600;
   text-align: center;
@@ -1589,22 +1589,22 @@
   width: 40px !important;
   min-width: 40px !important;
   padding: 0 !important;
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
   border-radius: 8px !important;
-  color: #5e6673 !important;
-  background: #ffffff !important;
+  color: var(--text-secondary, #A7AFBE) !important;
+  background: var(--surface-elevated, #171B24) !important;
 }
 
 .workflow-canvas.theme-dark .canvas-zoom .canvas-pan-settings--zoom .canvas-pan-settings-trigger:hover {
   border-color: rgba(36, 40, 49, 0.25) !important;
-  color: #18191b !important;
-  background: #f8fafc !important;
+  color: var(--text-primary, #F5F7FA) !important;
+  background: var(--surface, #11141B) !important;
 }
 
 .workflow-canvas.theme-dark .canvas-zoom .canvas-pan-settings-popover {
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
-  background: #ffffff !important;
-  color: #18191b !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  background: var(--surface-elevated, #171B24) !important;
+  color: var(--text-primary, #F5F7FA) !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 16px 48px -8px rgba(0, 0, 0, 0.08) !important;
   right: 0 !important;
   bottom: 52px !important;
@@ -1868,9 +1868,9 @@
 /* One quiet command rail replaces the visually disconnected top islands. */
 @media (min-width: 981px) {
   #root .workflow-canvas.theme-dark.workflow-canvas .canvas-topbar.floating-glass-toolbar.canvas-topbar--miro {
-    border: 1px solid rgba(0, 0, 0, 0.08) !important;
+    border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
     border-radius: 16px !important;
-    background: rgba(255, 255, 255, 0.85) !important;
+    background: rgba(17, 20, 27, 0.85) !important;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 16px 48px -8px rgba(0, 0, 0, 0.08) !important;
     backdrop-filter: blur(24px) saturate(180%) !important;
     -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
@@ -2050,7 +2050,7 @@
   border-radius: 18px 18px 0 0 !important;
   border: 0 !important;
   border-bottom: 1px solid rgba(0, 0, 0, 0.06) !important;
-  background: #ffffff !important;
+  background: var(--surface-elevated, #171B24) !important;
   transform: none !important;
 }
 
@@ -2075,7 +2075,7 @@
 /* Node card unified shell, gentle shadows & clean selection outline */
 #root .workflow-canvas .canvas-node {
   border-radius: 18px !important;
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 8px 24px -4px rgba(0, 0, 0, 0.06) !important;
 }
 
@@ -2182,12 +2182,12 @@
   top: 76px;
   left: 88px;
   width: 320px;
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(17, 20, 27, 0.94);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
   border: 1px solid rgba(0, 0, 0, 0.09);
   border-radius: 18px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.1), none;
   padding: 16px;
   display: flex;
   flex-direction: column;
@@ -2220,7 +2220,7 @@
   gap: 8px;
   font-size: 13px;
   font-weight: 700;
-  color: #18191b;
+  color: var(--text-primary, #EDEDED);
 }
 
 .canvas-layout-status-dot {
@@ -2230,8 +2230,8 @@
 }
 
 .canvas-layout-status-dot.is-ok {
-  background: #4a6b5d;
-  box-shadow: 0 0 6px rgba(74, 107, 93, 0.6);
+  background: var(--accent-ai, #00F59B);
+  box-shadow: 0 0 6px rgba(0, 245, 155, 0.6);
 }
 
 .canvas-layout-status-dot.is-alert {
@@ -2253,13 +2253,13 @@
 }
 
 .canvas-layout-inspector-close:hover {
-  background: rgba(0, 0, 0, 0.05);
-  color: #18191b;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary, #EDEDED);
 }
 
 .canvas-layout-inspector-hud-body {
   font-size: 12px;
-  color: #5e6673;
+  color: var(--text-secondary, #94A3B8);
 }
 
 .canvas-layout-inspector-clean {
@@ -2585,13 +2585,13 @@
 #root .workflow-canvas.theme-dark .canvas-node.free-node--prompt,
 #root .workflow-canvas.theme-dark .free-node--text,
 #root .workflow-canvas.theme-dark .canvas-node.free-node--text {
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
   border-radius: 16px !important;
-  background: rgba(255, 255, 255, 0.88) !important;
+  background: rgba(17, 20, 27, 0.88) !important;
   backdrop-filter: blur(20px) saturate(160%) !important;
   -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
-  color: #18191b !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 10px 28px -4px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+  color: var(--text-primary, #F5F7FA) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 10px 28px -4px rgba(0, 0, 0, 0.06), none !important;
 }
 
 /* Prompt / Text preview stage & inner dock */
@@ -2603,10 +2603,10 @@
 #root .workflow-canvas.theme-dark .canvas-node.free-node.free-node--prompt .node-preview-stage,
 #root .workflow-canvas.theme-dark .free-node--text .node-preview-stage,
 #root .workflow-canvas.theme-dark .canvas-node.free-node.free-node--text .node-preview-stage {
-  border: 1px solid rgba(0, 0, 0, 0.06) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.04)) !important;
   border-radius: 14px !important;
   background: rgba(244, 246, 248, 0.85) !important;
-  color: #5e6673 !important;
+  color: var(--text-secondary, #A7AFBE) !important;
 }
 
 #root .workflow-canvas .node-control-dock,
@@ -2617,13 +2617,13 @@
 #root .workflow-canvas .canvas-node.free-node--text > .node-control-dock,
 #root .workflow-canvas .canvas-node:is(.is-selected, .selected) > .node-control-dock,
 #root .workflow-canvas.theme-dark .node-control-dock {
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
   border-radius: 16px !important;
-  background: rgba(255, 255, 255, 0.94) !important;
+  background: rgba(17, 20, 27, 0.94) !important;
   backdrop-filter: blur(20px) saturate(160%) !important;
   -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
-  color: #18191b !important;
-  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+  color: var(--text-primary, #F5F7FA) !important;
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.08), none !important;
 }
 
 #root .workflow-canvas .node-mention-input-shell,
@@ -2634,10 +2634,10 @@
 #root .workflow-canvas .text-node-canvas-readonly,
 #root .workflow-canvas .free-node--prompt textarea,
 #root .workflow-canvas .free-node--text textarea {
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
   border-radius: 12px !important;
-  background: #f8fafc !important;
-  color: #18191b !important;
+  background: var(--surface, #11141B) !important;
+  color: var(--text-primary, #F5F7FA) !important;
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.02) !important;
 }
 
@@ -2648,71 +2648,71 @@
 #root .workflow-canvas .free-node--prompt textarea:focus,
 #root .workflow-canvas .free-node--text textarea:focus {
   border-color: #242831 !important;
-  background: #ffffff !important;
-  color: #18191b !important;
+  background: var(--surface-elevated, #171B24) !important;
+  color: var(--text-primary, #F5F7FA) !important;
 }
 
 #root .workflow-canvas .node-dock-expand,
 #root .workflow-canvas .node-prompt-focus-toggle {
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
   border-radius: 8px !important;
-  background: #ffffff !important;
-  color: #5e6673 !important;
+  background: var(--surface-elevated, #171B24) !important;
+  color: var(--text-secondary, #A7AFBE) !important;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
 }
 
 #root .workflow-canvas .node-dock-expand:hover,
 #root .workflow-canvas .node-prompt-focus-toggle:hover {
-  background: #f1f3f5 !important;
-  color: #18191b !important;
+  background: var(--surface-hover, #1C222E) !important;
+  color: var(--text-primary, #F5F7FA) !important;
 }
 
 #root .workflow-canvas .inline-text-toolbar,
 #root .workflow-canvas .generator-control-footer {
   border-top: 1px solid rgba(0, 0, 0, 0.05) !important;
   background: transparent !important;
-  color: #18191b !important;
+  color: var(--text-primary, #F5F7FA) !important;
 }
 
 #root .workflow-canvas .inline-text-mode,
 #root .workflow-canvas .generator-select-shell,
 #root .workflow-canvas .generator-model-trigger,
 #root .workflow-canvas .inline-text-model-picker {
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
   border-radius: 9999px !important;
-  background: #ffffff !important;
-  color: #18191b !important;
+  background: var(--surface-elevated, #171B24) !important;
+  color: var(--text-primary, #F5F7FA) !important;
 }
 
 /* 2. Collapsed AI Assistant Pill & Run Queue Capsule */
 #root .workflow-canvas .ai-assistant-sidebar.is-collapsed {
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
   border-radius: 18px !important;
-  background: rgba(255, 255, 255, 0.88) !important;
+  background: rgba(17, 20, 27, 0.88) !important;
   backdrop-filter: blur(24px) saturate(160%) !important;
   -webkit-backdrop-filter: blur(24px) saturate(160%) !important;
-  box-shadow: 0 10px 30px -4px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
-  color: #18191b !important;
+  box-shadow: 0 10px 30px -4px rgba(0, 0, 0, 0.08), none !important;
+  color: var(--text-primary, #F5F7FA) !important;
 }
 
 #root .workflow-canvas .ai-assistant-sidebar.is-collapsed .ai-assistant-header strong {
-  color: #18191b !important;
+  color: var(--text-primary, #F5F7FA) !important;
 }
 
 #root .workflow-canvas .ai-assistant-sidebar.is-collapsed .ai-assistant-header span,
 #root .workflow-canvas .ai-assistant-sidebar.is-collapsed .ai-assistant-header .eyebrow {
-  color: #5e6673 !important;
+  color: var(--text-secondary, #A7AFBE) !important;
 }
 
 #root .workflow-canvas .canvas-run-queue-trigger,
 #root .workflow-canvas .canvas-assistant-queue-dock {
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
   border-radius: 16px !important;
-  background: rgba(255, 255, 255, 0.88) !important;
+  background: rgba(17, 20, 27, 0.88) !important;
   backdrop-filter: blur(24px) saturate(160%) !important;
   -webkit-backdrop-filter: blur(24px) saturate(160%) !important;
-  color: #18191b !important;
-  box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+  color: var(--text-primary, #F5F7FA) !important;
+  box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.06), none !important;
 }
 
 #root .workflow-canvas .canvas-run-queue-trigger__icon {
@@ -2723,7 +2723,7 @@
 
 #root .workflow-canvas .canvas-run-queue-trigger strong,
 #root .workflow-canvas .canvas-run-queue-trigger span {
-  color: #18191b !important;
+  color: var(--text-primary, #F5F7FA) !important;
 }
 
 /* 3. Expanded AI Assistant & Codex Sidecar Sidebar in Light Morandi Liquid Glass */
@@ -2733,22 +2733,22 @@
 #root .workflow-canvas.theme-dark .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) {
   border-left: 1px solid rgba(0, 0, 0, 0.08) !important;
   border-radius: 20px 0 0 20px !important;
-  background: rgba(255, 255, 255, 0.9) !important;
+  background: rgba(17, 20, 27, 0.9) !important;
   backdrop-filter: blur(28px) saturate(160%) !important;
   -webkit-backdrop-filter: blur(28px) saturate(160%) !important;
   box-shadow: -10px 0 40px rgba(0, 0, 0, 0.08) !important;
-  color: #18191b !important;
+  color: var(--text-primary, #F5F7FA) !important;
 }
 
 #root .workflow-canvas .ai-assistant-sidebar:not(.is-collapsed) .ai-assistant-header,
 #root .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .ai-assistant-header {
   border-bottom: 1px solid rgba(0, 0, 0, 0.06) !important;
-  color: #18191b !important;
+  color: var(--text-primary, #F5F7FA) !important;
 }
 
 #root .workflow-canvas .ai-assistant-sidebar:not(.is-collapsed) .ai-assistant-header strong,
 #root .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) .ai-assistant-header strong {
-  color: #18191b !important;
+  color: var(--text-primary, #F5F7FA) !important;
 }
 
 #root .workflow-canvas .codex-sidecar-panel,
@@ -2756,43 +2756,43 @@
 #root .workflow-canvas .codex-chat-thread,
 #root .workflow-canvas .codex-scroll-area {
   background: transparent !important;
-  color: #18191b !important;
+  color: var(--text-primary, #F5F7FA) !important;
 }
 
 #root .workflow-canvas .codex-sidecar-status,
 #root .workflow-canvas .codex-sidecar-controls,
 #root .workflow-canvas .codex-composer-container,
 #root .workflow-canvas .ai-assistant-composer {
-  border: 1px solid rgba(0, 0, 0, 0.06) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.04)) !important;
   border-radius: 14px !important;
   background: rgba(248, 250, 252, 0.9) !important;
-  color: #18191b !important;
+  color: var(--text-primary, #F5F7FA) !important;
 }
 
 #root .workflow-canvas .codex-composer-textarea,
 #root .workflow-canvas .ai-assistant-composer textarea {
-  background: #ffffff !important;
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
-  color: #18191b !important;
+  background: var(--surface-elevated, #171B24) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  color: var(--text-primary, #F5F7FA) !important;
   border-radius: 10px !important;
 }
 
 #root .workflow-canvas .codex-quick-actions button,
 #root .workflow-canvas .codex-reasoning-row button,
 #root .workflow-canvas .codex-skill-row button {
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
   border-radius: 9999px !important;
-  background: #ffffff !important;
-  color: #374151 !important;
+  background: var(--surface-elevated, #171B24) !important;
+  color: var(--text-secondary, #94A3B8) !important;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
 }
 
 #root .workflow-canvas .codex-quick-actions button:hover,
 #root .workflow-canvas .codex-reasoning-row button:hover,
 #root .workflow-canvas .codex-skill-row button:hover {
-  background: #f1f3f5 !important;
+  background: var(--surface-hover, #1C222E) !important;
   border-color: rgba(74, 107, 93, 0.3) !important;
-  color: #18191b !important;
+  color: var(--text-primary, #F5F7FA) !important;
 }
 
 /* 4. Standard AI Assistant Actions & Composer Polish */
@@ -2805,10 +2805,10 @@
 
 #root .workflow-canvas .ai-assistant-actions .glass-button,
 #root .workflow-canvas .ai-assistant-toolbar .glass-button {
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
   border-radius: 10px !important;
-  background: #ffffff !important;
-  color: #374151 !important;
+  background: var(--surface-elevated, #171B24) !important;
+  color: var(--text-secondary, #94A3B8) !important;
   font-size: 12px !important;
   font-weight: 500 !important;
   padding: 6px 10px !important;
@@ -2818,9 +2818,9 @@
 
 #root .workflow-canvas .ai-assistant-actions .glass-button:hover:not(:disabled),
 #root .workflow-canvas .ai-assistant-toolbar .glass-button:hover:not(:disabled) {
-  background: #f8fafc !important;
+  background: var(--surface, #11141B) !important;
   border-color: rgba(74, 107, 93, 0.3) !important;
-  color: #18191b !important;
+  color: var(--text-primary, #F5F7FA) !important;
   transform: translateY(-1px) !important;
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.06) !important;
 }
@@ -2837,9 +2837,9 @@
 
 #root .workflow-canvas .ai-assistant-composer {
   margin: 8px 14px 14px 14px !important;
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
   border-radius: 16px !important;
-  background: #ffffff !important;
+  background: var(--surface-elevated, #171B24) !important;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04) !important;
   padding: 10px 12px !important;
 }
@@ -2862,7 +2862,7 @@
 #root .workflow-canvas .ai-assistant-composer textarea {
   border: 0 !important;
   background: transparent !important;
-  color: #18191b !important;
+  color: var(--text-primary, #F5F7FA) !important;
   font-size: 13.5px !important;
   line-height: 1.5 !important;
 }
@@ -2880,7 +2880,7 @@
 }
 
 #root .workflow-canvas .node-title-badge .node-title-input {
-  color: #18191b !important;
+  color: var(--text-primary, #F5F7FA) !important;
   font-weight: 650 !important;
   font-size: 13px !important;
 }
@@ -2907,14 +2907,14 @@
    ========================================================================== */
 #root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-header-title-row strong,
 #root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-header-title-row span {
-  color: #18191b !important;
+  color: var(--text-primary, #F5F7FA) !important;
   font-weight: 700 !important;
 }
 
 #root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-header-status-chip {
   background: rgba(74, 107, 93, 0.12) !important;
   border: 1px solid rgba(74, 107, 93, 0.28) !important;
-  color: #2d4a3e !important;
+  color: var(--accent-ai, #00F59B) !important;
   font-weight: 650 !important;
   font-size: 11.5px !important;
 }
@@ -2924,25 +2924,25 @@
 }
 
 #root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-header-status-chip b {
-  color: #2d4a3e !important;
+  color: var(--accent-ai, #00F59B) !important;
   font-weight: 650 !important;
 }
 
 #root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-skill-status-strip__label,
 #root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-skill-row > span {
-  color: #4b5563 !important;
+  color: var(--text-secondary, #94A3B8) !important;
   font-weight: 600 !important;
   font-size: 12px !important;
 }
 
 #root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-skill-trigger {
-  background: #ffffff !important;
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  background: var(--surface-elevated, #171B24) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
 }
 
 #root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-skill-trigger__copy strong {
-  color: #18191b !important;
+  color: var(--text-primary, #F5F7FA) !important;
   font-weight: 650 !important;
 }
 
@@ -2959,7 +2959,7 @@
 }
 
 #root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-trace-mode-strip > span {
-  color: #4b5563 !important;
+  color: var(--text-secondary, #94A3B8) !important;
   font-weight: 600 !important;
   font-size: 11.5px !important;
   padding-left: 6px !important;
@@ -2977,20 +2977,20 @@
 }
 
 #root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-trace-mode-strip button:hover {
-  color: #18191b !important;
-  background: rgba(255, 255, 255, 0.6) !important;
+  color: var(--text-primary, #F5F7FA) !important;
+  background: rgba(17, 20, 27, 0.6) !important;
 }
 
 #root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-trace-mode-strip button.is-selected {
-  background: #ffffff !important;
-  color: #18191b !important;
+  background: var(--surface-elevated, #171B24) !important;
+  color: var(--text-primary, #F5F7FA) !important;
   font-weight: 650 !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08) !important;
 }
 
 /* Empty placeholder */
 #root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-empty-state {
-  color: #4b5563 !important;
+  color: var(--text-secondary, #94A3B8) !important;
   font-size: 13.5px !important;
   font-weight: 550 !important;
 }
@@ -3001,8 +3001,8 @@
 
 /* Bottom composer pill bar */
 #root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-composer-image-rail {
-  background: rgba(248, 250, 252, 0.8) !important;
-  border: 1px solid rgba(0, 0, 0, 0.06) !important;
+  background: var(--surface-elevated, #171B24) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.04)) !important;
   border-radius: 12px !important;
   padding: 5px 8px !important;
   gap: 6px !important;
@@ -3012,10 +3012,10 @@
 #root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-composer-size-segment button,
 #root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-composer-select-shell,
 #root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-aspect-select-trigger {
-  background: #ffffff !important;
+  background: var(--surface-elevated, #171B24) !important;
   border: 1px solid rgba(0, 0, 0, 0.09) !important;
   border-radius: 9999px !important;
-  color: #4b5563 !important;
+  color: var(--text-secondary, #94A3B8) !important;
   font-size: 11.5px !important;
   font-weight: 500 !important;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important;
@@ -3027,32 +3027,32 @@
 #root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-composer-select-shell:hover,
 #root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-aspect-select-trigger:hover {
   border-color: rgba(74, 107, 93, 0.3) !important;
-  color: #18191b !important;
+  color: var(--text-primary, #F5F7FA) !important;
   transform: translateY(-1px) !important;
 }
 
 #root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-composer-image-rail__mode button.is-selected {
   background: rgba(74, 107, 93, 0.12) !important;
   border-color: rgba(74, 107, 93, 0.35) !important;
-  color: #2d4a3e !important;
+  color: var(--accent-ai, #00F59B) !important;
   font-weight: 650 !important;
 }
 
 #root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-composer-size-segment button.is-selected {
   background: rgba(36, 40, 49, 0.08) !important;
   border-color: rgba(36, 40, 49, 0.25) !important;
-  color: #18191b !important;
+  color: var(--text-primary, #F5F7FA) !important;
   font-weight: 650 !important;
 }
 
 #root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-composer-select-shell--resolution {
-  background: #ffffff !important;
+  background: var(--surface-elevated, #171B24) !important;
   border: 1px solid rgba(0, 0, 0, 0.09) !important;
-  color: #4b5563 !important;
+  color: var(--text-secondary, #94A3B8) !important;
 }
 
 #root .workflow-canvas .ai-assistant-sidebar.is-codex-mode .codex-context-strip {
-  color: #4b5563 !important;
+  color: var(--text-secondary, #94A3B8) !important;
   font-size: 11.5px !important;
   font-weight: 500 !important;
 }
@@ -3068,23 +3068,23 @@
    7. AGENT ENGINE POPOVER MENU POLISH
    ========================================================================== */
 #root .workflow-canvas .agent-engine-menu {
-  background: rgba(255, 255, 255, 0.96) !important;
+  background: rgba(17, 20, 27, 0.96) !important;
   border: 1px solid rgba(0, 0, 0, 0.09) !important;
   border-radius: 18px !important;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.12), none !important;
   backdrop-filter: blur(28px) !important;
   -webkit-backdrop-filter: blur(28px) !important;
-  color: #18191b !important;
+  color: var(--text-primary, #F5F7FA) !important;
 }
 
 #root .workflow-canvas .agent-engine-menu .eyebrow {
-  color: #5e6673 !important;
+  color: var(--text-secondary, #A7AFBE) !important;
   font-size: 11px !important;
   font-weight: 600 !important;
 }
 
 #root .workflow-canvas .agent-engine-menu strong {
-  color: #18191b !important;
+  color: var(--text-primary, #F5F7FA) !important;
 }
 
 #root .workflow-canvas .agent-engine-segmented {
@@ -3096,15 +3096,15 @@
 
 #root .workflow-canvas .agent-engine-segmented button {
   background: transparent !important;
-  color: #4b5563 !important;
+  color: var(--text-secondary, #94A3B8) !important;
   border-radius: 9px !important;
   border: 0 !important;
   font-weight: 500 !important;
 }
 
 #root .workflow-canvas .agent-engine-segmented button.is-selected {
-  background: #ffffff !important;
-  color: #18191b !important;
+  background: var(--surface-elevated, #171B24) !important;
+  color: var(--text-primary, #F5F7FA) !important;
   font-weight: 650 !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08) !important;
 }
@@ -3122,9 +3122,9 @@
 }
 
 #root .workflow-canvas .canvas-brand {
-  position: absolute !important;
-  left: 16px !important;
-  top: 14px !important;
+  position: relative !important;
+  left: auto !important;
+  top: auto !important;
   z-index: 20 !important;
 }
 
@@ -3171,7 +3171,7 @@
   border-radius: 50% !important;
   border: 2px solid #4a6b5d !important;
   color: #4a6b5d !important;
-  background: #ffffff !important;
+  background: var(--surface-elevated, #171B24) !important;
   box-shadow: 0 3px 8px rgba(74, 107, 93, 0.2) !important;
   display: grid !important;
   place-items: center !important;
@@ -3204,8 +3204,8 @@
   flex-direction: column !important;
   border-radius: 18px !important;
   overflow: hidden !important;
-  background: #ffffff !important;
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  background: var(--surface-elevated, #171B24) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 6px 20px -4px rgba(0, 0, 0, 0.06) !important;
   transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.2s var(--morandi-spring) !important;
 }
@@ -3229,7 +3229,7 @@
   border-radius: 18px 18px 0 0 !important;
   border: none !important;
   border-bottom: 1px solid rgba(0, 0, 0, 0.06) !important;
-  background: #ffffff !important;
+  background: var(--surface-elevated, #171B24) !important;
   box-shadow: none !important;
   transform: none !important;
   display: flex !important;
@@ -3262,8 +3262,8 @@
   margin: 10px 14px 14px 14px !important;
   padding: 12px 14px !important;
   border-radius: 18px !important;
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
-  background: #ffffff !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  background: var(--surface-elevated, #171B24) !important;
   box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.02) !important;
   display: flex !important;
   flex-direction: column !important;
@@ -3274,7 +3274,7 @@
 #root .workflow-canvas .ai-assistant-composer-input {
   border: 0 !important;
   background: transparent !important;
-  color: #18191b !important;
+  color: var(--text-primary, #F5F7FA) !important;
   font-size: 13px !important;
   line-height: 1.5 !important;
   padding: 0 !important;
@@ -3302,5 +3302,3420 @@
   margin: 0 !important;
 }
 
+/* ==========================================================================
+   11. API SETTINGS / MODEL SETTINGS - FULL LIGHT MORANDI HIGH-CONTRAST PALETTE
+   ========================================================================== */
+
+/* 1. Modal Dialog & Workspace Containers */
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-settings-panel,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-workspace,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-provider-sidebar,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-block,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-models,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-capability-pane,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-sidebar-section {
+  background: var(--surface-elevated, #171B24) !important;
+  color: var(--text-primary, #EDEDED) !important;
+  border-color: var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+}
+
+/* 2. Top-Left Sidebar Tabs (平台列表 / API 预设) - Clear High Contrast */
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-provider-sidebar__nav {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 4px !important;
+  padding: 4px !important;
+  background: var(--surface-well, #0E1116) !important;
+  border-radius: 12px !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  margin-bottom: 12px !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-provider-sidebar__nav button {
+  min-height: 34px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
+  color: var(--text-secondary, #94A3B8) !important;
+  background: transparent !important;
+  font-size: 12px !important;
+  font-weight: 650 !important;
+  cursor: pointer !important;
+  transition: all 140ms ease !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-provider-sidebar__nav button:hover {
+  color: var(--text-primary, #EDEDED) !important;
+  background: rgba(17, 20, 27, 0.6) !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-provider-sidebar__nav button.is-active {
+  color: var(--text-primary, #EDEDED) !important;
+  background: var(--surface-elevated, #171B24) !important;
+  border-color: rgba(0, 0, 0, 0.1) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08) !important;
+  font-weight: 750 !important;
+}
+
+/* 3. Top Header & Platform Header */
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-settings-dialog-header,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-workspace__head,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-block__head,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-model-detail__head {
+  background: var(--surface, #11141B) !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-workspace__head h3,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-block__head strong,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-model-detail__head strong {
+  color: var(--text-primary, #EDEDED) !important;
+  font-weight: 750 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-workspace__head p,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-block__head small,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-model-detail__head small {
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+}
+
+/* 4. Top-Right Autosave Badge & Top Action Buttons */
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-autosave {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  color: var(--accent-ai, #00F59B) !important;
+  font-size: 12px !important;
+  font-weight: 650 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-autosave svg {
+  color: var(--accent-ai, #00F59B) !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-settings-workspace-actions .ghost-button,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-settings-workspace-actions .danger-button {
+  min-height: 32px !important;
+  padding: 4px 12px !important;
+  font-size: 12px !important;
+  font-weight: 650 !important;
+  border-radius: 8px !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-settings-workspace-actions .ghost-button {
+  background: var(--surface, #11141B) !important;
+  border: 1px solid rgba(0, 0, 0, 0.12) !important;
+  color: var(--text-primary, #EDEDED) !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-settings-workspace-actions .ghost-button:hover {
+  background: var(--surface-hover, #1C222E) !important;
+  border-color: rgba(0, 0, 0, 0.2) !important;
+  color: var(--text-primary, #EDEDED) !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-settings-workspace-actions .danger-button {
+  background: rgba(239, 68, 68, 0.12) !important;
+  border: 1px solid rgba(239, 68, 68, 0.25) !important;
+  color: #f87171 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-settings-workspace-actions .danger-button:hover {
+  background: rgba(239, 68, 68, 0.22) !important;
+  border-color: rgba(239, 68, 68, 0.4) !important;
+  color: #fca5a5 !important;
+}
+
+/* 5. Platform List, Title, Group Heads & Card Icons */
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-provider-sidebar__title span {
+  color: var(--text-primary, #EDEDED) !important;
+  font-weight: 750 !important;
+  font-size: 13px !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-provider-sidebar__title small {
+  color: var(--text-secondary, #94A3B8) !important;
+  font-weight: 600 !important;
+  font-size: 11px !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-sidebar-group__head strong {
+  color: var(--text-primary, #EDEDED) !important;
+  font-weight: 700 !important;
+  font-size: 12px !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-sidebar-group__head small {
+  color: var(--text-secondary, #94A3B8) !important;
+  font-weight: 600 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-sidebar-card .api-provider-card__copy strong {
+  color: var(--text-primary, #EDEDED) !important;
+  font-weight: 650 !important;
+  font-size: 13px !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-sidebar-card .api-provider-card__copy > small {
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-provider-card__mark,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-sidebar-card .api-provider-card__mark {
+  background: var(--surface-hover, #1C222E) !important;
+  color: #4a6b5d !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 10px !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-sidebar-card.is-active .api-provider-card__mark {
+  background: #4a6b5d !important;
+  color: #ffffff !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-model-detail__identity > span,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-connection__identity > span,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-settings-center-head > span,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .workspace-settings-brand-icon,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .workspace-utility-brand-icon {
+  background: var(--surface-hover, #1C222E) !important;
+  color: #4a6b5d !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 10px !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-connection__identity > span.is-success {
+  background: rgba(74, 107, 93, 0.15) !important;
+  color: var(--accent-ai, #00F59B) !important;
+  border-color: rgba(74, 107, 93, 0.3) !important;
+}
+
+/* 6. Connection Summary Banner */
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-connection {
+  background: var(--surface-elevated, #171B24) !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-connection__value small {
+  color: var(--text-secondary, #94A3B8) !important;
+  font-weight: 600 !important;
+  font-size: 11px !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-connection__value strong {
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-connection__url strong {
+  color: var(--text-primary, #EDEDED) !important;
+  font-weight: 600 !important;
+  font-size: 12px !important;
+}
+
+/* 7. The 3 Validation Health Cards (① 地址 ② 鉴权 ③ 协议) */
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-validation-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  margin-top: 14px !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-validation-item {
+  display: grid !important;
+  align-content: start !important;
+  gap: 6px !important;
+  min-width: 0 !important;
+  min-height: 72px !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 14px !important;
+  padding: 12px 14px !important;
+  background: var(--surface, #11141B) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02) !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-validation-item > span {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  color: var(--accent-ai, #00F59B) !important;
+  font-size: 11.5px !important;
+  font-weight: 750 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-validation-item > strong {
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 13px !important;
+  font-weight: 750 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-validation-item > small {
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+}
+
+/* 8. Model Action Buttons & Helper Text (同步模型 / 选择模型 / 测试能力 / 说明) */
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-models__head-actions .ghost-button,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-model-test {
+  background: var(--surface, #11141B) !important;
+  border: 1px solid rgba(0, 0, 0, 0.14) !important;
+  color: var(--text-primary, #EDEDED) !important;
+  font-weight: 650 !important;
+  font-size: 12px !important;
+  border-radius: 8px !important;
+  padding: 5px 12px !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-models__head-actions .ghost-button:hover:not(:disabled),
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-model-test:hover:not(:disabled) {
+  background: var(--surface-hover, #1C222E) !important;
+  border-color: #4a6b5d !important;
+  color: var(--text-primary, #EDEDED) !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-models__head-actions .ghost-button:disabled,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-model-test:disabled {
+  background: var(--surface, #11141B) !important;
+  border-color: var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  color: #9ca3af !important;
+  opacity: 0.7 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-model-editor__current > small {
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 12px !important;
+  font-weight: 450 !important;
+  line-height: 1.5 !important;
+  margin-top: 6px !important;
+  display: block !important;
+}
+
+/* 9. Capability Rows (生图模型 / 聊天模型 / 视频模型) */
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-capability-row {
+  background: var(--surface-elevated, #171B24) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 12px !important;
+  margin-bottom: 6px !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-capability-row.is-active {
+  background: rgba(74, 107, 93, 0.06) !important;
+  border: 1.5px solid #4a6b5d !important;
+  box-shadow: none !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-capability-row__label strong {
+  color: var(--text-primary, #EDEDED) !important;
+  font-weight: 650 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-capability-row__label small,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-capability-row__model small,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-capability-row__count {
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 11px !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-capability-row__model strong {
+  color: var(--text-primary, #EDEDED) !important;
+}
+
+/* 10. Right Column (常用模型 / Model Discovery Rows) */
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .provider-model-discovery__list-summary.is-compact strong {
+  color: var(--text-primary, #EDEDED) !important;
+  font-weight: 700 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .provider-model-discovery__list-summary.is-compact span {
+  color: var(--text-secondary, #94A3B8) !important;
+  font-weight: 600 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .provider-model-discovery__row {
+  border-radius: 10px !important;
+  margin-bottom: 4px !important;
+  background: var(--surface, #11141B) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  color: var(--text-primary, #EDEDED) !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .provider-model-discovery__row:hover {
+  background: var(--surface-hover, #1C222E) !important;
+  border-color: rgba(74, 107, 93, 0.25) !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .provider-model-discovery__row.is-active,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-model-detail .provider-model-discovery__row.is-active {
+  background: rgba(74, 107, 93, 0.09) !important;
+  border: 1.5px solid #4a6b5d !important;
+  box-shadow: 0 1px 4px rgba(74, 107, 93, 0.12) !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .provider-model-discovery__row-text strong,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-platform-model-detail .provider-model-discovery__row.is-active .provider-model-discovery__row-text strong {
+  color: var(--text-primary, #EDEDED) !important;
+  font-weight: 650 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .provider-model-discovery__row-text small {
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 11px !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .provider-model-discovery__radio {
+  border: 1.5px solid #6b7280 !important;
+  background: var(--surface-elevated, #171B24) !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .provider-model-discovery__row.is-active .provider-model-discovery__radio {
+  border-color: #4a6b5d !important;
+  background: #4a6b5d !important;
+}
+
+/* 11. Bottom Validation Bar & Status Footer */
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-model-validation,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-capability-pane__footer,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-model-detail__footer {
+  background: var(--surface, #11141B) !important;
+  border-top: 1px solid rgba(0, 0, 0, 0.08) !important;
+  color: var(--text-primary, #EDEDED) !important;
+  padding: 10px 16px !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-model-validation strong {
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 13px !important;
+  font-weight: 750 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-model-validation.is-success strong,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-model-validation.is-success svg {
+  color: var(--accent-ai, #00F59B) !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-model-validation.is-idle strong,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-model-validation.is-idle svg {
+  color: var(--text-secondary, #94A3B8) !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-model-validation span {
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-model-validation__autosave {
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .api-settings-modal, .workspace-utility-shell) .api-platform-capability-pane__footer {
+  color: var(--accent-ai, #00F59B) !important;
+  font-weight: 650 !important;
+}
+
+/* 12. Left Rail Button Active & Default Colors */
+#root .canvas-workspace-rail-button {
+  color: var(--text-secondary, #94A3B8) !important;
+}
+
+#root .canvas-workspace-rail-button:hover {
+  color: var(--text-primary, #EDEDED) !important;
+}
+
+#root .canvas-workspace-rail-button.is-active {
+  color: var(--accent-ai, #00F59B) !important;
+  background: rgba(74, 107, 93, 0.12) !important;
+  box-shadow: inset 0 0 0 1px rgba(74, 107, 93, 0.25) !important;
+  font-weight: 750 !important;
+}
+
+#root .canvas-workspace-rail-button.is-active::before {
+  background: var(--accent-ai, #00F59B) !important;
+  box-shadow: none !important;
+}
+
+/* 13. Top Exit Button (无限画布) */
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .workspace-settings-close,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-settings-close-button,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .workspace-utility-close {
+  background: #4a6b5d !important;
+  color: #ffffff !important;
+  border-radius: 10px !important;
+  padding: 6px 14px !important;
+  font-weight: 600 !important;
+  box-shadow: 0 2px 6px rgba(74, 107, 93, 0.2) !important;
+  transition: all 140ms ease !important;
+}
+
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .workspace-settings-close:hover,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .api-settings-close-button:hover,
+#root:is(#root) :is(.workflow-canvas, .workspace-settings-panel, .workspace-utility-shell) .workspace-utility-close:hover {
+  background: #3d594d !important;
+  transform: translateY(-1px) !important;
+}
+
+/* ==========================================================================
+   14. VIDEO STUDIO PRO - CINEMA PRO LAYOUT & MORANDI LIGHT TYPOGRAPHY
+   ========================================================================== */
+
+#root:is(#root) .video-pro-shell {
+  --video-pro-bg: var(--surface, #0B0D10);
+  --video-pro-surface: var(--surface-elevated, #12151A);
+  --video-pro-surface-raised: var(--surface-hover, #181C22);
+  --video-pro-border: rgba(255, 255, 255, 0.08);
+  --video-pro-border-strong: rgba(255, 255, 255, 0.16);
+  --video-pro-text: var(--text-primary, #EDEDED);
+  --video-pro-muted: var(--text-secondary, #94A3B8);
+  --video-pro-accent: var(--accent-ai, #00F59B);
+  background: var(--surface, #11141B) !important;
+  color: var(--text-primary, #EDEDED) !important;
+  padding: 10px 18px 14px 94px !important;
+  height: 100vh !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  font-family: var(--font-ui-sans, "Noto Sans SC Variable", "Noto Sans SC", system-ui, sans-serif) !important;
+}
+
+/* 1. Left Navigation Rail */
+#root:is(#root) .video-pro-shell > .canvas-workspace-navigation .canvas-workspace-rail {
+  background: var(--surface-elevated, #171B24) !important;
+  border: 0 !important;
+  border-right: 1px solid rgba(0, 0, 0, 0.08) !important;
+  box-shadow: 1px 0 3px rgba(0, 0, 0, 0.02) !important;
+}
+
+#root:is(#root) .video-pro-shell .canvas-workspace-rail-button {
+  color: var(--text-secondary, #94A3B8) !important;
+  border-radius: 12px !important;
+  transition: all 140ms ease !important;
+}
+
+#root:is(#root) .video-pro-shell .canvas-workspace-rail-button:hover {
+  color: var(--text-primary, #EDEDED) !important;
+  background: var(--surface-hover, #1C222E) !important;
+}
+
+#root:is(#root) .video-pro-shell .canvas-workspace-rail-button.is-active {
+  color: var(--accent-ai, #00F59B) !important;
+  background: rgba(74, 107, 93, 0.12) !important;
+  box-shadow: inset 0 0 0 1px rgba(74, 107, 93, 0.25) !important;
+  font-weight: 750 !important;
+}
+
+#root:is(#root) .video-pro-shell .canvas-workspace-rail-button.is-active::before {
+  background: var(--accent-ai, #00F59B) !important;
+  box-shadow: none !important;
+}
+
+/* 2. Topbar */
+#root:is(#root) .video-pro-topbar {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  min-height: 48px !important;
+  padding-bottom: 8px !important;
+  background: transparent !important;
+  border-bottom: 0 !important;
+  flex-shrink: 0 !important;
+}
+
+#root:is(#root) .video-pro-brand {
+  gap: 10px !important;
+}
+
+#root:is(#root) .video-pro-brand > span {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 10px !important;
+  background: var(--surface-hover, #1C222E) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  color: #4a6b5d !important;
+}
+
+#root:is(#root) .video-pro-brand strong {
+  font-size: 15.5px !important;
+  font-weight: 800 !important;
+  color: var(--text-primary, #EDEDED) !important;
+}
+
+#root:is(#root) .video-pro-project-selector {
+  min-height: 36px !important;
+  border: 1px solid rgba(0, 0, 0, 0.1) !important;
+  border-radius: 9px !important;
+  padding: 0 12px !important;
+  color: var(--text-primary, #EDEDED) !important;
+  background: var(--surface-elevated, #171B24) !important;
+  font-size: 13px !important;
+  font-weight: 650 !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
+}
+
+#root:is(#root) .video-pro-project-selector:hover {
+  background: var(--surface, #11141B) !important;
+  border-color: rgba(74, 107, 93, 0.3) !important;
+  color: var(--text-primary, #EDEDED) !important;
+}
+
+#root:is(#root) .video-pro-mode-switch {
+  display: flex !important;
+  gap: 4px !important;
+  min-height: 36px !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 9px !important;
+  padding: 3px !important;
+  background: var(--surface-well, #0E1116) !important;
+}
+
+#root:is(#root) .video-pro-mode-switch button {
+  min-width: 84px !important;
+  min-height: 30px !important;
+  border-radius: 7px !important;
+  padding: 0 12px !important;
+  color: var(--text-secondary, #94A3B8) !important;
+  background: transparent !important;
+  font-size: 12.5px !important;
+  font-weight: 650 !important;
+  transition: all 140ms ease !important;
+}
+
+#root:is(#root) .video-pro-mode-switch button:hover {
+  color: var(--text-primary, #EDEDED) !important;
+  background: rgba(17, 20, 27, 0.6) !important;
+}
+
+#root:is(#root) .video-pro-mode-switch button.is-selected {
+  color: var(--text-primary, #EDEDED) !important;
+  background: var(--surface-elevated, #171B24) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08) !important;
+  font-weight: 750 !important;
+}
+
+#root:is(#root) .video-pro-provider-picker,
+#root:is(#root) .video-pro-model-picker {
+  min-height: 36px !important;
+  min-width: 126px !important;
+  border: 1px solid rgba(0, 0, 0, 0.1) !important;
+  border-radius: 9px !important;
+  padding: 0 8px 0 10px !important;
+  color: var(--text-primary, #EDEDED) !important;
+  background: var(--surface-elevated, #171B24) !important;
+  font-size: 12.5px !important;
+  font-weight: 650 !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
+}
+
+#root:is(#root) .video-pro-provider-picker svg,
+#root:is(#root) .video-pro-model-picker svg {
+  color: #4a6b5d !important;
+}
+
+#root:is(#root) .video-pro-provider-picker select,
+#root:is(#root) .video-pro-model-picker select {
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 12.5px !important;
+  font-weight: 650 !important;
+}
+
+#root:is(#root) .video-pro-topbar-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+#root:is(#root) .video-pro-settings-button {
+  min-height: 36px !important;
+  width: 36px !important;
+  border: 1px solid rgba(0, 0, 0, 0.1) !important;
+  border-radius: 9px !important;
+  padding: 0 !important;
+  display: grid !important;
+  place-items: center !important;
+  color: #4a6b5d !important;
+  background: var(--surface-elevated, #171B24) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
+}
+
+#root:is(#root) .video-pro-settings-button:hover {
+  background: var(--surface, #11141B) !important;
+  border-color: rgba(74, 107, 93, 0.3) !important;
+  color: #3d594d !important;
+}
+
+#root:is(#root) .video-pro-utility-button {
+  min-height: 36px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  padding: 0 11px !important;
+  border: 1px solid rgba(0, 0, 0, 0.1) !important;
+  border-radius: 9px !important;
+  color: var(--text-primary, #EDEDED) !important;
+  background: var(--surface-elevated, #171B24) !important;
+  font-size: 12.5px !important;
+  font-weight: 650 !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
+  white-space: nowrap !important;
+}
+
+#root:is(#root) .video-pro-utility-button:hover,
+#root:is(#root) .video-pro-utility-button:focus-visible {
+  background: var(--surface, #11141B) !important;
+  border-color: rgba(74, 107, 93, 0.3) !important;
+  color: var(--text-primary, #EDEDED) !important;
+}
+
+#root:is(#root) .video-pro-utility-button b {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 18px !important;
+  height: 18px !important;
+  border-radius: 999px !important;
+  background: #4a6b5d !important;
+  color: #ffffff !important;
+  font-size: 11px !important;
+  font-weight: 750 !important;
+  padding: 0 5px !important;
+}
+
+/* 3. Cinema Pro Workspace Grid (3-Column Cinema Architecture) */
+#root:is(#root) .video-pro-workspace {
+  display: grid !important;
+  grid-template-columns: 350px minmax(500px, 1fr) 290px !important;
+  grid-template-rows: 1fr auto !important;
+  grid-template-areas:
+    "input stage side"
+    "input dock side" !important;
+  gap: 12px !important;
+  flex: 1 !important;
+  min-height: 0 !important;
+  height: auto !important;
+}
+
+#root:is(#root) .video-pro-workspace.is-dock-empty {
+  grid-template-rows: 1fr 60px !important;
+}
+
+/* Panels Common */
+#root:is(#root) .video-pro-input-panel,
+#root:is(#root) .video-pro-stage,
+#root:is(#root) .video-pro-side-panel,
+#root:is(#root) .video-pro-bottom-dock {
+  background: var(--surface-elevated, #171B24) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03) !important;
+  color: var(--text-primary, #EDEDED) !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+}
+
+/* 4. Left Input Panel (Modular Cards) */
+#root:is(#root) .video-pro-input-panel {
+  grid-area: input !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 14px !important;
+  padding: 14px 14px 0 14px !important;
+  overflow-y: auto !important;
+  position: relative !important;
+}
+
+#root:is(#root) .video-pro-section-heading {
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 13px !important;
+  font-weight: 750 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+}
+
+#root:is(#root) .video-pro-section-heading span {
+  font-size: 13px !important;
+  font-weight: 750 !important;
+  color: var(--text-primary, #EDEDED) !important;
+}
+
+#root:is(#root) .video-pro-section-heading strong {
+  font-size: 12px !important;
+  font-weight: 750 !important;
+  color: #4a6b5d !important;
+}
+
+#root:is(#root) .video-pro-section-heading small {
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+}
+
+#root:is(#root) .video-pro-prompt-section textarea {
+  background: var(--surface, #11141B) !important;
+  border: 1px solid rgba(0, 0, 0, 0.1) !important;
+  border-radius: 12px !important;
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 13.5px !important;
+  font-weight: 550 !important;
+  line-height: 1.55 !important;
+  min-height: 90px !important;
+  padding: 10px 12px 24px !important;
+}
+
+#root:is(#root) .video-pro-prompt-section textarea:focus {
+  background: var(--surface-elevated, #171B24) !important;
+  border-color: #4a6b5d !important;
+  box-shadow: 0 0 0 3px rgba(74, 107, 93, 0.12) !important;
+  outline: none !important;
+}
+
+#root:is(#root) .video-pro-prompt-count {
+  color: #6b7280 !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+}
+
+#root:is(#root) .video-pro-reference-add {
+  background: var(--surface, #11141B) !important;
+  border: 1.5px dashed rgba(0, 0, 0, 0.14) !important;
+  border-radius: 12px !important;
+  color: var(--text-secondary, #94A3B8) !important;
+  padding: 12px !important;
+}
+
+#root:is(#root) .video-pro-reference-add:hover {
+  background: var(--surface-hover, #1C222E) !important;
+  border-color: #4a6b5d !important;
+  color: #4a6b5d !important;
+}
+
+#root:is(#root) .video-pro-reference-add span {
+  font-size: 13px !important;
+  font-weight: 700 !important;
+}
+
+#root:is(#root) .video-pro-reference-add small {
+  font-size: 11.5px !important;
+  color: #6b7280 !important;
+}
+
+#root:is(#root) .video-pro-reference-note {
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+}
+
+#root:is(#root) .video-pro-reference-type-actions button {
+  background: var(--surface, #11141B) !important;
+  border: 1px solid rgba(0, 0, 0, 0.1) !important;
+  border-radius: 8px !important;
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  padding: 4px 10px !important;
+}
+
+#root:is(#root) .video-pro-reference-type-actions button:hover {
+  background: var(--surface-hover, #1C222E) !important;
+  color: var(--text-primary, #EDEDED) !important;
+  border-color: rgba(74, 107, 93, 0.3) !important;
+}
+
+#root:is(#root) .video-pro-style-chips {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 5px !important;
+}
+
+#root:is(#root) .video-pro-style-chips button {
+  background: var(--surface, #11141B) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 8px !important;
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  padding: 5px 8px !important;
+  text-align: center !important;
+  transition: all 140ms ease !important;
+}
+
+#root:is(#root) .video-pro-style-chips button:hover {
+  background: var(--surface-hover, #1C222E) !important;
+  color: var(--text-primary, #EDEDED) !important;
+  border-color: rgba(74, 107, 93, 0.25) !important;
+}
+
+#root:is(#root) .video-pro-style-chips button.is-selected {
+  background: #4a6b5d !important;
+  border-color: #4a6b5d !important;
+  color: #ffffff !important;
+  font-weight: 750 !important;
+  box-shadow: 0 2px 6px rgba(74, 107, 93, 0.25) !important;
+}
+
+/* 实际提交提示词 折叠框 */
+#root:is(#root) .video-pro-final-prompt {
+  background: var(--surface, #11141B) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 10px !important;
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 12px !important;
+  overflow: hidden !important;
+}
+
+#root:is(#root) .video-pro-final-prompt summary {
+  padding: 8px 10px !important;
+  font-size: 12px !important;
+  font-weight: 650 !important;
+  color: var(--text-secondary, #94A3B8) !important;
+  cursor: pointer !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+}
+
+#root:is(#root) .video-pro-final-prompt summary span {
+  color: var(--text-secondary, #94A3B8) !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+}
+
+#root:is(#root) .video-pro-final-prompt summary span svg {
+  color: #4a6b5d !important;
+}
+
+#root:is(#root) .video-pro-final-prompt summary small {
+  color: #6b7280 !important;
+  font-size: 11px !important;
+}
+
+#root:is(#root) .video-pro-final-prompt p {
+  color: var(--text-secondary, #94A3B8) !important;
+  padding: 8px 10px !important;
+  font-size: 12px !important;
+  line-height: 1.5 !important;
+  border-top: 1px solid rgba(0, 0, 0, 0.06) !important;
+  margin: 0 !important;
+}
+
+/* 时长与画面比例卡片 */
+#root:is(#root) .video-pro-quick-specs {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+}
+
+#root:is(#root) .video-pro-option-group {
+  background: var(--surface, #11141B) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 12px !important;
+  padding: 8px 10px !important;
+}
+
+#root:is(#root) .video-pro-option-group header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  margin-bottom: 6px !important;
+}
+
+#root:is(#root) .video-pro-option-group header span {
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  color: var(--text-primary, #EDEDED) !important;
+}
+
+#root:is(#root) .video-pro-option-group header strong {
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  color: #4a6b5d !important;
+}
+
+#root:is(#root) .video-pro-segmented-options {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 5px !important;
+}
+
+#root:is(#root) .video-pro-segmented-options--ratio {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 5px !important;
+}
+
+#root:is(#root) .video-pro-segmented-options button {
+  background: var(--surface-elevated, #171B24) !important;
+  border: 1px solid rgba(0, 0, 0, 0.1) !important;
+  border-radius: 8px !important;
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 12px !important;
+  font-weight: 650 !important;
+  min-height: 30px !important;
+  padding: 3px 4px !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important;
+  transition: all 140ms ease !important;
+  white-space: nowrap !important;
+}
+
+#root:is(#root) .video-pro-segmented-options button:hover {
+  background: var(--surface-hover, #1C222E) !important;
+  color: var(--text-primary, #EDEDED) !important;
+  border-color: rgba(74, 107, 93, 0.3) !important;
+}
+
+#root:is(#root) .video-pro-segmented-options button.is-selected {
+  background: #4a6b5d !important;
+  border-color: #3d594d !important;
+  color: #ffffff !important;
+  font-weight: 750 !important;
+  box-shadow: 0 2px 6px rgba(74, 107, 93, 0.25) !important;
+}
+
+/* 高级设置 */
+#root:is(#root) .video-pro-advanced-settings {
+  border-top: 1px solid rgba(0, 0, 0, 0.08) !important;
+  padding-top: 4px !important;
+  background: transparent !important;
+  margin-bottom: 10px !important;
+}
+
+#root:is(#root) .video-pro-advanced-settings:not([open]),
+#root:is(#root) .video-pro-advanced-settings[open] {
+  position: static !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+}
+
+#root:is(#root) .video-pro-advanced-settings summary {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  min-height: 36px !important;
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  padding: 5px 8px !important;
+  border-radius: 8px !important;
+  background: var(--surface, #11141B) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.04)) !important;
+  transition: all 140ms ease !important;
+}
+
+#root:is(#root) .video-pro-advanced-settings summary:hover {
+  background: var(--surface-hover, #1C222E) !important;
+  border-color: rgba(74, 107, 93, 0.25) !important;
+}
+
+#root:is(#root) .video-pro-advanced-settings summary svg {
+  color: #4a6b5d !important;
+}
+
+#root:is(#root) .video-pro-advanced-settings__body {
+  padding-top: 8px !important;
+}
+
+#root:is(#root) .video-pro-advanced-settings .generator-video-model-controls {
+  border: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+}
+
+#root:is(#root) .video-pro-advanced-settings .generator-video-field {
+  background: var(--surface, #11141B) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 10px !important;
+  padding: 6px 8px !important;
+  color: var(--text-primary, #EDEDED) !important;
+}
+
+#root:is(#root) .video-pro-advanced-settings label,
+#root:is(#root) .video-pro-advanced-settings .generator-video-field__label {
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 11.5px !important;
+  font-weight: 650 !important;
+}
+
+#root:is(#root) .video-pro-advanced-settings select,
+#root:is(#root) .video-pro-advanced-settings input {
+  background: var(--surface-elevated, #171B24) !important;
+  border: 1px solid rgba(0, 0, 0, 0.1) !important;
+  border-radius: 8px !important;
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+}
+
+/* 底部“生成视频”主按钮区域 */
+#root:is(#root) .video-pro-input-footer {
+  position: sticky !important;
+  bottom: 0 !important;
+  z-index: 10 !important;
+  background: var(--surface-elevated, #171B24) !important;
+  border-top: 1px solid rgba(0, 0, 0, 0.08) !important;
+  padding: 12px 14px 14px !important;
+  margin: auto -14px 0 !important;
+  display: grid !important;
+  gap: 5px !important;
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.05) !important;
+}
+
+#root:is(#root) .video-pro-input-footer .video-pro-generate-button {
+  background: #4a6b5d !important;
+  color: #ffffff !important;
+  border: 1px solid #3d594d !important;
+  border-radius: 12px !important;
+  font-size: 14px !important;
+  font-weight: 750 !important;
+  min-height: 44px !important;
+  box-shadow: 0 4px 14px rgba(74, 107, 93, 0.25) !important;
+  transition: all 150ms ease !important;
+}
+
+#root:is(#root) .video-pro-input-footer .video-pro-generate-button:hover:not(:disabled) {
+  background: #3d594d !important;
+  box-shadow: 0 6px 18px rgba(74, 107, 93, 0.35) !important;
+  transform: translateY(-1px) !important;
+}
+
+#root:is(#root) .video-pro-input-footer > small {
+  color: var(--text-secondary, #A7AFBE) !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  text-align: center !important;
+  display: block !important;
+  margin-top: 2px !important;
+}
+
+/* 5. Center Cinema Stage (剧院级垂直居中与规整元数据栏) */
+#root:is(#root) .video-pro-stage {
+  grid-area: stage !important;
+  display: grid !important;
+  grid-template-rows: minmax(0, 1fr) auto !important;
+  gap: 12px !important;
+  height: 100% !important;
+  box-sizing: border-box !important;
+  padding: 20px 24px 14px !important;
+  background: var(--surface-elevated, #171B24) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03) !important;
+  position: relative !important;
+  overflow: hidden !important;
+}
+
+#root:is(#root) .video-pro-player {
+  place-self: center !important;
+  align-self: center !important;
+  justify-self: center !important;
+  margin: auto !important;
+  width: 100% !important;
+  max-width: 880px !important;
+  max-height: 100% !important;
+  aspect-ratio: var(--video-pro-player-aspect, 16 / 9) !important;
+  background: var(--surface-hover, #1C222E) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.06) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  position: relative !important;
+  overflow: hidden !important;
+}
+
+#root:is(#root) .video-pro-player video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  background: #000000 !important;
+}
+
+#root:is(#root) .video-pro-player__hero-icon {
+  width: 56px !important;
+  height: 56px !important;
+  border-radius: 50% !important;
+  background: var(--surface-elevated, #171B24) !important;
+  border: 1.5px solid rgba(74, 107, 93, 0.3) !important;
+  color: #4a6b5d !important;
+  box-shadow: 0 4px 14px rgba(74, 107, 93, 0.12) !important;
+  display: grid !important;
+  place-items: center !important;
+  margin: 0 auto !important;
+}
+
+#root:is(#root) .video-pro-player__empty {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  padding: 24px !important;
+  text-align: center !important;
+}
+
+#root:is(#root) .video-pro-player__empty strong {
+  font-size: 17.5px !important;
+  font-weight: 750 !important;
+  color: var(--text-primary, #EDEDED) !important;
+  margin-top: 6px !important;
+  display: block !important;
+}
+
+#root:is(#root) .video-pro-player__empty p {
+  font-size: 12.5px !important;
+  color: var(--text-secondary, #94A3B8) !important;
+  font-weight: 500 !important;
+  margin: 0 !important;
+}
+
+#root:is(#root) .video-pro-player__preflight {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  margin-top: 6px !important;
+}
+
+#root:is(#root) .video-pro-player__preflight span {
+  background: var(--surface-elevated, #171B24) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  border-radius: 7px !important;
+  padding: 3px 9px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02) !important;
+}
+
+#root:is(#root) .video-pro-player__preflight span svg {
+  color: #4a6b5d !important;
+}
+
+#root:is(#root) .video-pro-player__status {
+  position: absolute !important;
+  top: 14px !important;
+  left: 14px !important;
+  background: var(--surface-elevated, #171B24) !important;
+  border: 1px solid rgba(0, 0, 0, 0.1) !important;
+  color: #4a6b5d !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  border-radius: 7px !important;
+  padding: 3px 9px !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
+}
+
+#root:is(#root) .video-pro-player__controls {
+  position: absolute !important;
+  bottom: 12px !important;
+  left: 14px !important;
+  right: 14px !important;
+  background: rgba(17, 20, 27, 0.92) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 10px !important;
+  color: var(--text-primary, #F5F7FA) !important;
+  backdrop-filter: blur(12px) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06) !important;
+  padding: 6px 12px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+
+#root:is(#root) .video-pro-player__controls button {
+  color: var(--text-primary, #F5F7FA) !important;
+}
+
+#root:is(#root) .video-pro-player__controls span {
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+}
+
+#root:is(#root) .video-pro-stage-meta {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  padding: 10px 14px !important;
+  background: var(--surface, #11141B) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.04)) !important;
+  border-radius: 12px !important;
+  box-sizing: border-box !important;
+}
+
+#root:is(#root) .video-pro-stage-meta strong {
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 13.5px !important;
+  font-weight: 750 !important;
+}
+
+#root:is(#root) .video-pro-stage-meta > div:first-child > span {
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  display: block !important;
+  max-width: 320px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#root:is(#root) .video-pro-stage-specs {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+#root:is(#root) .video-pro-stage-specs span {
+  background: var(--surface-elevated, #171B24) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 6px !important;
+  padding: 3px 8px !important;
+  font-size: 11.5px !important;
+  font-weight: 650 !important;
+  color: var(--text-secondary, #94A3B8) !important;
+}
+
+#root:is(#root) .video-pro-stage-actions button {
+  background: var(--surface-elevated, #171B24) !important;
+  border: 1px solid rgba(0, 0, 0, 0.1) !important;
+  border-radius: 8px !important;
+  padding: 5px 10px !important;
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 12px !important;
+  font-weight: 650 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+}
+
+#root:is(#root) .video-pro-stage-actions button:hover {
+  background: var(--surface-hover, #1C222E) !important;
+  color: #4a6b5d !important;
+}
+
+/* 6. Right Inspector Panel */
+#root:is(#root) .video-pro-side-panel.video-pro-version-panel {
+  grid-area: side !important;
+  background: var(--surface-elevated, #171B24) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 16px !important;
+  padding: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow-y: auto !important;
+}
+
+#root:is(#root) .video-pro-version-panel__header {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+  padding: 0 14px !important;
+  min-height: 48px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+}
+
+#root:is(#root) .video-pro-version-panel__header strong {
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 14px !important;
+  font-weight: 750 !important;
+}
+
+#root:is(#root) .video-pro-version-panel__header small {
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+}
+
+#root:is(#root) .video-pro-version-panel__header .video-pro-connection {
+  background: var(--surface-hover, #1C222E) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  color: #4a6b5d !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  padding: 2px 7px !important;
+  border-radius: 999px !important;
+}
+
+#root:is(#root) .video-pro-version-summary {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+  padding: 12px 14px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+
+#root:is(#root) .video-pro-version-summary__media {
+  width: 52px !important;
+  height: 52px !important;
+  background: var(--surface-hover, #1C222E) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  color: #4a6b5d !important;
+  border-radius: 10px !important;
+  display: grid !important;
+  place-items: center !important;
+  flex-shrink: 0 !important;
+}
+
+#root:is(#root) .video-pro-version-summary strong {
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 13.5px !important;
+  font-weight: 750 !important;
+  display: block !important;
+}
+
+#root:is(#root) .video-pro-version-summary span {
+  background: var(--surface-hover, #1C222E) !important;
+  color: #4a6b5d !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.04)) !important;
+  font-size: 10.5px !important;
+  font-weight: 700 !important;
+  border-radius: 5px !important;
+  padding: 1px 6px !important;
+  display: inline-block !important;
+  margin-top: 2px !important;
+}
+
+#root:is(#root) .video-pro-version-summary small {
+  color: #6b7280 !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  display: block !important;
+  margin-top: 2px !important;
+}
+
+#root:is(#root) .video-pro-version-section {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+  padding: 12px 14px !important;
+}
+
+#root:is(#root) .video-pro-version-section > header strong {
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 13px !important;
+  font-weight: 750 !important;
+  display: block !important;
+  margin-bottom: 8px !important;
+}
+
+#root:is(#root) .video-pro-version-specs {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px 12px !important;
+  margin: 0 !important;
+}
+
+#root:is(#root) .video-pro-version-specs dt {
+  color: #6b7280 !important;
+  font-size: 11.5px !important;
+  font-weight: 550 !important;
+}
+
+#root:is(#root) .video-pro-version-specs dd {
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 12.5px !important;
+  font-weight: 650 !important;
+  margin: 0 !important;
+}
+
+#root:is(#root) .video-pro-version-section > p {
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 12.5px !important;
+  line-height: 1.55 !important;
+  margin: 0 !important;
+}
+
+#root:is(#root) .video-pro-version-actions {
+  padding: 12px 14px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex-wrap: wrap !important;
+}
+
+#root:is(#root) .video-pro-version-actions button {
+  background: var(--surface, #11141B) !important;
+  border: 1px solid rgba(0, 0, 0, 0.1) !important;
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 12px !important;
+  font-weight: 650 !important;
+  border-radius: 8px !important;
+  padding: 6px 10px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+}
+
+#root:is(#root) .video-pro-version-actions button:hover {
+  background: var(--surface-hover, #1C222E) !important;
+  border-color: rgba(74, 107, 93, 0.3) !important;
+  color: var(--text-primary, #EDEDED) !important;
+}
+
+#root:is(#root) .video-pro-version-actions button.is-danger {
+  color: #f87171 !important;
+}
+
+/* 7. Bottom Filmstrip Dock (横向胶卷卡片条) */
+#root:is(#root) .video-pro-bottom-dock {
+  grid-area: dock !important;
+  padding: 8px 14px !important;
+  display: flex !important;
+  align-items: center !important;
+  min-height: 52px !important;
+}
+
+#root:is(#root) .video-pro-bottom-empty-state {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+}
+
+#root:is(#root) .video-pro-bottom-empty-state > span {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 10px !important;
+  background: var(--surface-hover, #1C222E) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  color: #4a6b5d !important;
+  display: grid !important;
+  place-items: center !important;
+  flex-shrink: 0 !important;
+}
+
+#root:is(#root) .video-pro-bottom-empty-state strong {
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 13px !important;
+  font-weight: 750 !important;
+  display: block !important;
+}
+
+#root:is(#root) .video-pro-bottom-empty-state small {
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  display: block !important;
+  margin-top: 1px !important;
+}
+
+#root:is(#root) .video-pro-bottom-tabs {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  width: 100% !important;
+}
+
+#root:is(#root) .video-pro-bottom-tabs div[role="tablist"] {
+  display: flex !important;
+  gap: 4px !important;
+}
+
+#root:is(#root) .video-pro-bottom-tabs button[role="tab"] {
+  background: transparent !important;
+  border: 0 !important;
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 12px !important;
+  font-weight: 650 !important;
+  padding: 4px 10px !important;
+  border-radius: 7px !important;
+}
+
+#root:is(#root) .video-pro-bottom-tabs button[role="tab"].is-selected {
+  background: var(--surface-hover, #1C222E) !important;
+  color: var(--text-primary, #EDEDED) !important;
+  font-weight: 750 !important;
+}
+
+#root:is(#root) .video-pro-bottom-tabs__meta {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  color: #6b7280 !important;
+  font-size: 11.5px !important;
+}
+
+/* ==========================================================================
+   15. Knowledge Base & Asset Manager Pro (知识库全景莫兰迪 Light 架构重构)
+   彻底消除深灰/暗色残留、死灰背景、低对比度模糊字，全面提升 WCAG 易读性与专业质感
+   ========================================================================== */
+
+/* 1. Panel Container & Surface (主容器与白净轻微投影卡片) */
+#root:is(#root) .knowledge-panel {
+  background: var(--surface-elevated, #171B24) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.06) !important;
+  color: var(--text-primary, #EDEDED) !important;
+  padding: 20px 24px !important;
+  gap: 14px !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+#root:is(#root) .workspace-utility-content .knowledge-panel.is-embedded {
+  position: relative !important;
+  inset: auto !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-height: none !important;
+  box-sizing: border-box !important;
+  background: var(--surface-elevated, #171B24) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03) !important;
+}
+
+/* 2. Header & Eyebrow (标题栏、角标与关闭按钮) */
+#root:is(#root) .knowledge-panel-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding-bottom: 2px !important;
+}
+
+#root:is(#root) .knowledge-panel-header .eyebrow,
+#root:is(#root) .knowledge-panel-header p.eyebrow {
+  color: #4a6b5d !important;
+  font-size: 11px !important;
+  font-weight: 750 !important;
+  letter-spacing: 0.06em !important;
+  text-transform: uppercase !important;
+  margin: 0 0 2px 0 !important;
+}
+
+#root:is(#root) .knowledge-panel-header strong {
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 18px !important;
+  font-weight: 750 !important;
+  letter-spacing: -0.01em !important;
+  line-height: 1.25 !important;
+}
+
+#root:is(#root) .knowledge-panel-header span {
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 12px !important;
+  font-weight: 550 !important;
+  background: var(--surface-hover, #1C222E) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.04)) !important;
+  border-radius: 6px !important;
+  padding: 2px 8px !important;
+  margin-top: 4px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  width: fit-content !important;
+}
+
+#root:is(#root) .knowledge-panel .icon-button,
+#root:is(#root) .knowledge-panel-header .icon-button,
+#root:is(#root) button.icon-button[data-testid="knowledge-panel-close"],
+#root:is(#root) .knowledge-panel-header button {
+  background: var(--surface-hover, #1C222E) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  color: var(--text-secondary, #94A3B8) !important;
+  border-radius: 50% !important;
+  width: 32px !important;
+  height: 32px !important;
+  display: grid !important;
+  place-items: center !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+}
+
+#root:is(#root) .knowledge-panel .icon-button:hover,
+#root:is(#root) .knowledge-panel-header .icon-button:hover,
+#root:is(#root) button.icon-button[data-testid="knowledge-panel-close"]:hover,
+#root:is(#root) .knowledge-panel-header button:hover {
+  background: var(--surface-hover, #1C222E) !important;
+  color: var(--text-primary, #EDEDED) !important;
+  border-color: rgba(0, 0, 0, 0.12) !important;
+}
+
+/* 3. Search & Filter Bar (搜索栏与下拉选择) */
+#root:is(#root) .knowledge-panel-tools {
+  display: grid !important;
+  grid-template-columns: minmax(180px, 1.15fr) minmax(180px, 1fr) 128px 144px !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+
+#root:is(#root) .knowledge-panel-tools label {
+  background: var(--surface, #11141B) !important;
+  border: 1px solid rgba(0, 0, 0, 0.09) !important;
+  border-radius: 10px !important;
+  height: 38px !important;
+  padding: 0 12px !important;
+  color: #4a6b5d !important;
+  box-shadow: none !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  box-sizing: border-box !important;
+  transition: all 0.15s ease !important;
+}
+
+#root:is(#root) .knowledge-panel-tools label:focus-within {
+  background: var(--surface-elevated, #171B24) !important;
+  border-color: #4a6b5d !important;
+  box-shadow: 0 0 0 3px rgba(74, 107, 93, 0.12) !important;
+  color: #4a6b5d !important;
+}
+
+#root:is(#root) .knowledge-panel-tools label input,
+#root:is(#root) .knowledge-panel input {
+  background: transparent !important;
+  border: none !important;
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  height: 100% !important;
+  padding: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+#root:is(#root) .knowledge-panel-tools label input::placeholder,
+#root:is(#root) .knowledge-panel input::placeholder,
+#root:is(#root) .knowledge-panel textarea::placeholder {
+  color: #9ca3af !important;
+  font-weight: 450 !important;
+}
+
+#root:is(#root) .knowledge-panel-tools select,
+#root:is(#root) .knowledge-panel select {
+  background: var(--surface, #11141B) !important;
+  border: 1px solid rgba(0, 0, 0, 0.09) !important;
+  border-radius: 10px !important;
+  height: 38px !important;
+  padding: 0 30px 0 12px !important;
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 12.5px !important;
+  font-weight: 650 !important;
+  box-shadow: none !important;
+  outline: none !important;
+  box-sizing: border-box !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+}
+
+#root:is(#root) .knowledge-panel-tools select:focus,
+#root:is(#root) .knowledge-panel select:focus {
+  background: var(--surface-elevated, #171B24) !important;
+  border-color: #4a6b5d !important;
+  box-shadow: 0 0 0 3px rgba(74, 107, 93, 0.12) !important;
+}
+
+/* 4. Primary Actions (主要操作按钮栏) */
+#root:is(#root) .knowledge-primary-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-wrap: wrap !important;
+}
+
+#root:is(#root) .knowledge-primary-actions .glass-button,
+#root:is(#root) .knowledge-panel .compact-button {
+  background: var(--surface-elevated, #171B24) !important;
+  border: 1px solid rgba(0, 0, 0, 0.1) !important;
+  border-radius: 9px !important;
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 12.5px !important;
+  font-weight: 650 !important;
+  padding: 6px 12px !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+}
+
+#root:is(#root) .knowledge-primary-actions .glass-button:hover,
+#root:is(#root) .knowledge-panel .compact-button:hover {
+  background: var(--surface-hover, #1C222E) !important;
+  border-color: rgba(74, 107, 93, 0.3) !important;
+  color: #4a6b5d !important;
+}
+
+#root:is(#root) .knowledge-primary-actions .glass-button.is-active,
+#root:is(#root) .knowledge-primary-actions .glass-button[data-active="true"],
+#root:is(#root) .knowledge-panel .compact-button.primary,
+#root:is(#root) .knowledge-panel .glass-button--primary,
+#root:is(#root) .knowledge-panel .glass-button[data-variant="primary"],
+#root:is(#root) .knowledge-editor-actions .glass-button--primary,
+#root:is(#root) .knowledge-feed-actions .glass-button--primary {
+  background: #4a6b5d !important;
+  border-color: #4a6b5d !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  box-shadow: 0 2px 6px rgba(74, 107, 93, 0.22) !important;
+}
+
+#root:is(#root) .knowledge-primary-actions .glass-button.is-active:hover,
+#root:is(#root) .knowledge-panel .compact-button.primary:hover,
+#root:is(#root) .knowledge-panel .glass-button--primary:hover {
+  background: #3d594d !important;
+  color: #ffffff !important;
+}
+
+#root:is(#root) .knowledge-primary-actions .glass-button:disabled,
+#root:is(#root) .knowledge-panel .compact-button:disabled {
+  opacity: 0.5 !important;
+  cursor: not-allowed !important;
+  background: var(--surface, #11141B) !important;
+  color: #9ca3af !important;
+  border-color: var(--border-subtle, rgba(255, 255, 255, 0.04)) !important;
+  box-shadow: none !important;
+}
+
+/* 5. Status Bars (项目资料库与向量索引状态卡片) */
+#root:is(#root) .knowledge-library-status,
+#root:is(#root) .knowledge-vector-status {
+  background: var(--surface, #11141B) !important;
+  border: 1px solid rgba(0, 0, 0, 0.07) !important;
+  border-left: 3.5px solid #4a6b5d !important;
+  border-radius: 12px !important;
+  padding: 10px 16px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 14px !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02) !important;
+}
+
+#root:is(#root) .knowledge-library-status strong,
+#root:is(#root) .knowledge-vector-status strong {
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 13.5px !important;
+  font-weight: 750 !important;
+  display: block !important;
+}
+
+#root:is(#root) .knowledge-library-status span,
+#root:is(#root) .knowledge-vector-status span {
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  display: block !important;
+  margin-top: 2px !important;
+}
+
+#root:is(#root) .knowledge-library-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-wrap: wrap !important;
+}
+
+#root:is(#root) .knowledge-library-actions .compact-button,
+#root:is(#root) .knowledge-vector-status button {
+  background: var(--surface-elevated, #171B24) !important;
+  border: 1px solid rgba(0, 0, 0, 0.1) !important;
+  border-radius: 8px !important;
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 12px !important;
+  font-weight: 650 !important;
+  padding: 5px 12px !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02) !important;
+}
+
+#root:is(#root) .knowledge-library-actions .compact-button:hover,
+#root:is(#root) .knowledge-vector-status button:hover {
+  background: var(--surface-hover, #1C222E) !important;
+  color: #4a6b5d !important;
+  border-color: rgba(74, 107, 93, 0.3) !important;
+}
+
+/* 6. Knowledge Workbench (主工作台：左侧模块导航 + 右侧内容面板) */
+#root:is(#root) .knowledge-workbench {
+  display: grid !important;
+  grid-template-columns: 190px minmax(0, 1fr) !important;
+  gap: 14px !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+}
+
+#root:is(#root) .knowledge-module-nav {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  padding: 0 !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+}
+
+#root:is(#root) .knowledge-module-nav button {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  min-height: 60px !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.04)) !important;
+  border-radius: 12px !important;
+  padding: 10px 12px !important;
+  background: var(--surface, #11141B) !important;
+  color: var(--text-secondary, #94A3B8) !important;
+  text-align: left !important;
+  cursor: pointer !important;
+  box-shadow: none !important;
+  transition: all 0.15s ease !important;
+}
+
+#root:is(#root) .knowledge-module-nav button:hover {
+  background: var(--surface-hover, #1C222E) !important;
+  border-color: rgba(74, 107, 93, 0.25) !important;
+}
+
+#root:is(#root) .knowledge-module-nav button.is-active {
+  background: var(--surface-elevated, #171B24) !important;
+  border-color: #4a6b5d !important;
+  box-shadow: inset 3.5px 0 0 #4a6b5d, 0 2px 8px rgba(74, 107, 93, 0.08) !important;
+}
+
+#root:is(#root) .knowledge-module-nav button strong {
+  font-size: 13px !important;
+  font-weight: 750 !important;
+  color: var(--text-primary, #EDEDED) !important;
+  display: block !important;
+}
+
+#root:is(#root) .knowledge-module-nav button.is-active strong {
+  color: #4a6b5d !important;
+}
+
+#root:is(#root) .knowledge-module-nav button small {
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  color: #6b7280 !important;
+  display: block !important;
+  margin-top: 2px !important;
+}
+
+#root:is(#root) .knowledge-module-nav button em {
+  display: inline-grid !important;
+  min-width: 22px !important;
+  height: 22px !important;
+  place-items: center !important;
+  border-radius: 6px !important;
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 11px !important;
+  font-weight: 750 !important;
+  font-style: normal !important;
+  background: var(--surface-hover, #1C222E) !important;
+  padding: 0 4px !important;
+}
+
+#root:is(#root) .knowledge-module-nav button.is-active em {
+  background: #4a6b5d !important;
+  color: #ffffff !important;
+}
+
+/* 7. Knowledge Right Content Panel (右侧内容展示与列表区) */
+#root:is(#root) .knowledge-module-panel {
+  display: flex !important;
+  flex-direction: column !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 14px !important;
+  background: var(--surface-elevated, #171B24) !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.02) !important;
+  overflow: hidden !important;
+}
+
+#root:is(#root) .knowledge-module-heading {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  background: var(--surface, #11141B) !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06) !important;
+  padding: 12px 16px !important;
+}
+
+#root:is(#root) .knowledge-module-heading strong {
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 14px !important;
+  font-weight: 750 !important;
+}
+
+#root:is(#root) .knowledge-module-heading span {
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+}
+
+#root:is(#root) .knowledge-module-scroll {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  padding: 16px !important;
+  color: var(--text-primary, #EDEDED) !important;
+  background: var(--surface-elevated, #171B24) !important;
+}
+
+#root:is(#root) .knowledge-module-scroll p,
+#root:is(#root) .knowledge-module-scroll span {
+  color: var(--text-secondary, #94A3B8) !important;
+}
+
+#root:is(#root) .knowledge-module-scroll p.muted-text {
+  color: #6b7280 !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  padding: 32px 16px !important;
+  text-align: center !important;
+}
+
+/* 8. Knowledge List Items & Cards (资料列表卡片) */
+#root:is(#root) .knowledge-record-list,
+#root:is(#root) .knowledge-list {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+}
+
+#root:is(#root) .knowledge-record-item,
+#root:is(#root) .knowledge-list-item,
+#root:is(#root) .knowledge-classification-item,
+#root:is(#root) .knowledge-duplicate-group {
+  background: var(--surface-elevated, #171B24) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 12px !important;
+  padding: 14px !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02) !important;
+  transition: all 0.15s ease !important;
+}
+
+#root:is(#root) .knowledge-record-item:hover,
+#root:is(#root) .knowledge-list-item:hover {
+  border-color: rgba(74, 107, 93, 0.35) !important;
+  box-shadow: 0 4px 12px rgba(74, 107, 93, 0.06) !important;
+}
+
+#root:is(#root) .knowledge-list-item > div:first-child span {
+  background: var(--surface-hover, #1C222E) !important;
+  color: #4a6b5d !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.04)) !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  border-radius: 5px !important;
+  padding: 1px 6px !important;
+  display: inline-block !important;
+  margin-bottom: 4px !important;
+}
+
+#root:is(#root) .knowledge-record-item strong,
+#root:is(#root) .knowledge-list-item strong {
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 14px !important;
+  font-weight: 750 !important;
+  display: block !important;
+}
+
+#root:is(#root) .knowledge-record-item p,
+#root:is(#root) .knowledge-record-item small,
+#root:is(#root) .knowledge-list-item small {
+  color: #6b7280 !important;
+  font-size: 11.5px !important;
+  line-height: 1.5 !important;
+}
+
+#root:is(#root) .knowledge-list-preview {
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 12.5px !important;
+  line-height: 1.55 !important;
+  margin: 6px 0 !important;
+}
+
+#root:is(#root) .knowledge-list-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  margin-top: 8px !important;
+}
+
+#root:is(#root) .knowledge-list-actions button {
+  background: var(--surface, #11141B) !important;
+  border: 1px solid rgba(0, 0, 0, 0.09) !important;
+  border-radius: 7px !important;
+  padding: 4px 10px !important;
+  font-size: 11.5px !important;
+  font-weight: 650 !important;
+  color: var(--text-secondary, #94A3B8) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+}
+
+#root:is(#root) .knowledge-list-actions button:hover {
+  background: var(--surface-hover, #1C222E) !important;
+  color: #4a6b5d !important;
+  border-color: rgba(74, 107, 93, 0.3) !important;
+}
+
+#root:is(#root) .knowledge-record-tag {
+  background: var(--surface-hover, #1C222E) !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.04)) !important;
+  color: #4a6b5d !important;
+  font-size: 11px !important;
+  font-weight: 650 !important;
+  border-radius: 5px !important;
+  padding: 2px 7px !important;
+}
+
+/* 9. Editor & Ingestion Dropzone (编辑与投喂区域) */
+#root:is(#root) .knowledge-editor-row {
+  display: grid !important;
+  gap: 8px !important;
+  margin-bottom: 10px !important;
+}
+
+#root:is(#root) .knowledge-panel textarea,
+#root:is(#root) .knowledge-editor textarea,
+#root:is(#root) .knowledge-feed-box textarea {
+  background: var(--surface, #11141B) !important;
+  border: 1px solid rgba(0, 0, 0, 0.09) !important;
+  border-radius: 10px !important;
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  padding: 10px 12px !important;
+  outline: none !important;
+  box-sizing: border-box !important;
+  min-height: 100px !important;
+}
+
+#root:is(#root) .knowledge-panel textarea:focus,
+#root:is(#root) .knowledge-editor textarea:focus,
+#root:is(#root) .knowledge-feed-box textarea:focus {
+  background: var(--surface-elevated, #171B24) !important;
+  border-color: #4a6b5d !important;
+  box-shadow: 0 0 0 3px rgba(74, 107, 93, 0.12) !important;
+}
+
+#root:is(#root) .knowledge-file-upload {
+  background: var(--surface, #11141B) !important;
+  border: 1.5px dashed rgba(74, 107, 93, 0.3) !important;
+  border-radius: 12px !important;
+  padding: 12px 16px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  transition: all 0.15s ease !important;
+}
+
+#root:is(#root) .knowledge-file-upload.is-dragging,
+#root:is(#root) .knowledge-file-upload:hover {
+  background: var(--surface-elevated, #171B24) !important;
+  border-color: #4a6b5d !important;
+  box-shadow: 0 0 0 3px rgba(74, 107, 93, 0.08) !important;
+}
+
+#root:is(#root) .knowledge-file-upload strong {
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 13px !important;
+  font-weight: 750 !important;
+}
+
+#root:is(#root) .knowledge-file-upload small {
+  color: #6b7280 !important;
+  font-size: 11.5px !important;
+}
+
+#root:is(#root) .knowledge-file-upload svg {
+  color: #4a6b5d !important;
+}
+
+#root:is(#root) .knowledge-editor-actions,
+#root:is(#root) .knowledge-feed-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding-top: 10px !important;
+  border-top: 1px solid rgba(0, 0, 0, 0.06) !important;
+  background: var(--surface-elevated, #171B24) !important;
+}
+
+/* 10. Advanced Tray (高级工具抽屉) */
+#root:is(#root) .knowledge-advanced-actions {
+  background: var(--surface, #11141B) !important;
+  border: 1px solid rgba(0, 0, 0, 0.07) !important;
+  border-radius: 12px !important;
+  padding: 12px 14px !important;
+  display: grid !important;
+  gap: 8px !important;
+}
+
+#root:is(#root) .knowledge-advanced-actions strong {
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 13px !important;
+  font-weight: 750 !important;
+}
+
+#root:is(#root) .knowledge-advanced-actions span {
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 11.5px !important;
+}
+
+/* ==========================================================================
+   16. Canvas Pro Layout: Top-Left Brand Cluster, Centered Card AI Assistant & Docked Queue
+   ========================================================================== */
+
+/* 1. Top-Left Brand Cluster (防止工作台返回按钮重叠与错位) */
+#root .workflow-canvas .canvas-brand-cluster {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  width: auto !important;
+  max-width: none !important;
+  height: 58px !important;
+  pointer-events: auto !important;
+}
+
+#root .workflow-canvas .canvas-brand-cluster .canvas-brand {
+  box-sizing: border-box !important;
+  width: auto !important;
+  min-width: 200px !important;
+  max-width: 260px !important;
+  height: 58px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  padding: 8px 14px !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 16px !important;
+  background: var(--surface-elevated, #171B24) !important;
+  box-shadow: none !important;
+  backdrop-filter: blur(18px) saturate(130%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(130%) !important;
+}
+
+#root .workflow-canvas .canvas-brand-cluster .canvas-brand-icon {
+  width: 32px !important;
+  height: 32px !important;
+  flex-shrink: 0 !important;
+}
+
+#root .workflow-canvas .canvas-brand-cluster .canvas-brand-copy {
+  display: flex !important;
+  flex-direction: column !important;
+  min-width: 0 !important;
+}
+
+#root .workflow-canvas .canvas-brand-cluster .canvas-brand-copy strong {
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 13px !important;
+  font-weight: 750 !important;
+  line-height: 1.3 !important;
+  white-space: nowrap !important;
+}
+
+#root .workflow-canvas .canvas-brand-cluster .canvas-brand-copy small {
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  line-height: 1.3 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+#root .workflow-canvas .canvas-brand-cluster .canvas-topbar-canvas-workspace-button {
+  background: var(--surface-elevated, #171B24) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 14px !important;
+  color: #4a6b5d !important;
+  font-size: 12px !important;
+  font-weight: 650 !important;
+  padding: 0 12px !important;
+  height: 58px !important;
+  box-shadow: none !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+  flex-shrink: 0 !important;
+}
+
+#root .workflow-canvas .canvas-brand-cluster .canvas-topbar-canvas-workspace-button:hover {
+  background: var(--surface, #11141B) !important;
+  border-color: rgba(74, 107, 93, 0.3) !important;
+  color: #3d594d !important;
+  box-shadow: none !important;
+}
+
+/* 2. Centered Card-Style AI Assistant (垂直居中卡片式 AI 助手面板) */
+#root .workflow-canvas .ai-assistant-sidebar:not(.is-collapsed),
+#root .workflow-canvas.theme-dark .ai-assistant-sidebar:not(.is-collapsed),
+#root .workflow-canvas .ai-assistant-sidebar.is-codex-mode:not(.is-collapsed) {
+  position: absolute !important;
+  top: 50% !important;
+  bottom: auto !important;
+  transform: translateY(-50%) !important;
+  right: 18px !important;
+  width: min(400px, calc(100vw - 36px)) !important;
+  height: min(760px, calc(100vh - 120px)) !important;
+  max-height: calc(100vh - 120px) !important;
+  padding: 0 !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 18px !important;
+  background: var(--surface-elevated, #171B24) !important;
+  box-shadow: none !important;
+  z-index: 50 !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  transition: transform 220ms ease, opacity 220ms ease, width 220ms ease, height 220ms ease !important;
+}
+
+#root .workflow-canvas .ai-assistant-sidebar.is-collapsed {
+  position: absolute !important;
+  top: 50% !important;
+  bottom: auto !important;
+  transform: translateY(-50%) !important;
+  right: 18px !important;
+  width: 184px !important;
+  height: 76px !important;
+  padding: 12px 14px !important;
+  border-radius: 16px !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  background: var(--surface-elevated, #171B24) !important;
+  box-shadow: none !important;
+  z-index: 50 !important;
+  overflow: hidden !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  transition: transform 220ms ease, opacity 220ms ease, width 220ms ease, height 220ms ease !important;
+}
+
+/* 3. Run Queue Badge Alignment (任务中心/运行队列优雅停靠) */
+#root .workflow-canvas .canvas-run-queue-trigger {
+  background: var(--surface-elevated, #171B24) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 14px !important;
+  color: var(--text-primary, #EDEDED) !important;
+  box-shadow: none !important;
+  backdrop-filter: blur(14px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
+  transition: all 0.15s ease !important;
+}
+
+#root .workflow-canvas .canvas-run-queue-trigger:hover {
+  background: var(--surface, #11141B) !important;
+  border-color: rgba(74, 107, 93, 0.3) !important;
+  box-shadow: none !important;
+}
+
+/* 当助手面板展开时，将运行队列停靠在助手卡片左上方或底部，留出开阔的画布视界 */
+#root .workflow-canvas.ai-assistant-expanded:not(.codex-sidecar-expanded) .canvas-run-queue-trigger {
+  top: auto !important;
+  bottom: 34px !important;
+  right: calc(min(400px, calc(100vw - 36px)) + 30px) !important;
+  height: 52px !important;
+}
+
+/* 4. Complete AI Assistant Card UI/UX Studio Overhaul (全套卡片式 AI 创作助理界面重构) */
+
+/* Header Area */
+#root .workflow-canvas .ai-assistant-header {
+  padding: 14px 16px 12px 16px !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06) !important;
+  background: var(--surface-elevated, #171B24) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  flex-shrink: 0 !important;
+}
+
+#root .workflow-canvas .ai-assistant-header .eyebrow {
+  display: none !important;
+}
+
+#root .workflow-canvas .ai-assistant-header__brand {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+}
+
+#root .workflow-canvas .ai-assistant-header__copy {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 3px !important;
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+}
+
+#root .workflow-canvas .ai-assistant-header__title-row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+}
+
+#root .workflow-canvas .ai-assistant-header strong {
+  font-size: 14.5px !important;
+  font-weight: 750 !important;
+  color: var(--text-primary, #EDEDED) !important;
+  line-height: 1.2 !important;
+  letter-spacing: -0.01em !important;
+}
+
+#root .workflow-canvas .ai-assistant-header__runtime-model {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  background: var(--surface-hover, #1C222E) !important;
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  padding: 2px 8px !important;
+  border-radius: 9999px !important;
+  max-width: 140px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#root .workflow-canvas .ai-assistant-model-dot {
+  width: 5px !important;
+  height: 5px !important;
+  border-radius: 50% !important;
+  background: #4a6b5d !important;
+  flex-shrink: 0 !important;
+}
+
+#root .workflow-canvas .ai-assistant-header__selection {
+  font-size: 11.5px !important;
+  color: #6b7280 !important;
+  font-weight: 500 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#root .workflow-canvas .ai-assistant-header__selection .is-selected {
+  color: #4a6b5d !important;
+  font-weight: 600 !important;
+}
+
+#root .workflow-canvas .ai-assistant-header__selection .is-global {
+  color: #64748b !important;
+}
+
+#root .workflow-canvas .ai-assistant-header .icon-button,
+#root .workflow-canvas .ai-assistant-header__actions .icon-button {
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.04)) !important;
+  background: var(--surface, #11141B) !important;
+  color: #64748b !important;
+  display: grid !important;
+  place-items: center !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+  padding: 0 !important;
+}
+
+#root .workflow-canvas .ai-assistant-header .icon-button:hover,
+#root .workflow-canvas .ai-assistant-header__actions .icon-button:hover {
+  background: var(--surface-hover, #1C222E) !important;
+  color: var(--text-primary, #EDEDED) !important;
+  border-color: rgba(0, 0, 0, 0.12) !important;
+}
+
+/* Quick Actions Strip */
+#root .workflow-canvas .ai-assistant-controls {
+  padding: 10px 14px 6px 14px !important;
+  background: var(--surface-elevated, #171B24) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  flex-shrink: 0 !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.04) !important;
+}
+
+#root .workflow-canvas .ai-assistant-actions {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+}
+
+#root .workflow-canvas .ai-assistant-action-chip {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  padding: 6px 10px !important;
+  height: 32px !important;
+  background: var(--surface, #11141B) !important;
+  border: 1px solid rgba(0, 0, 0, 0.07) !important;
+  border-radius: 9px !important;
+  color: var(--text-secondary, #94A3B8) !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  transition: all 0.14s ease !important;
+  white-space: nowrap !important;
+}
+
+#root .workflow-canvas .ai-assistant-action-chip:hover:not(:disabled) {
+  background: var(--surface-elevated, #171B24) !important;
+  border-color: rgba(74, 107, 93, 0.35) !important;
+  color: var(--text-primary, #EDEDED) !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04) !important;
+}
+
+#root .workflow-canvas .ai-assistant-action-chip:active:not(:disabled) {
+  transform: scale(0.97) !important;
+}
+
+#root .workflow-canvas .ai-assistant-action-chip:disabled {
+  opacity: 0.42 !important;
+  cursor: not-allowed !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+}
+
+#root .workflow-canvas .ai-assistant-history-bar {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 2px 2px 0 2px !important;
+  font-size: 11px !important;
+  color: #94a3b8 !important;
+}
+
+#root .workflow-canvas .ai-assistant-clear-btn {
+  background: transparent !important;
+  border: 0 !important;
+  color: #94a3b8 !important;
+  font-size: 11px !important;
+  cursor: pointer !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  padding: 2px 6px !important;
+  border-radius: 6px !important;
+  transition: all 0.15s ease !important;
+}
+
+#root .workflow-canvas .ai-assistant-clear-btn:hover {
+  color: #ef4444 !important;
+  background: rgba(239, 68, 68, 0.12) !important;
+}
+
+/* Chat & Messages Area */
+#root .workflow-canvas .ai-assistant-messages {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  padding: 14px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+  background: var(--surface-elevated, #171B24) !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: rgba(0, 0, 0, 0.12) transparent !important;
+}
+
+#root .workflow-canvas .ai-assistant-messages:has(.ai-assistant-empty) {
+  overflow: hidden !important;
+}
+
+#root .workflow-canvas .ai-assistant-sidebar::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+#root .workflow-canvas .ai-assistant-messages::-webkit-scrollbar {
+  width: 4px !important;
+  height: 4px !important;
+}
+
+#root .workflow-canvas .ai-assistant-messages::-webkit-scrollbar-track {
+  background: transparent !important;
+}
+
+#root .workflow-canvas .ai-assistant-messages::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.12) !important;
+  border-radius: 9999px !important;
+  border: 0 !important;
+}
+
+#root .workflow-canvas .ai-assistant-messages::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.25) !important;
+}
+
+/* Centered Empty State */
+#root .workflow-canvas .ai-assistant-empty {
+  margin: auto 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  text-align: center !important;
+  gap: 8px !important;
+  padding: 16px 12px !important;
+}
+
+#root .workflow-canvas .ai-assistant-empty__icon-wrapper {
+  width: 60px !important;
+  height: 60px !important;
+  display: grid !important;
+  place-items: center !important;
+  margin-bottom: 2px !important;
+  background: radial-gradient(circle, rgba(74, 107, 93, 0.08) 0%, transparent 70%) !important;
+}
+
+#root .workflow-canvas .ai-assistant-empty strong {
+  font-size: 14.5px !important;
+  font-weight: 750 !important;
+  color: var(--text-primary, #EDEDED) !important;
+  display: block !important;
+}
+
+#root .workflow-canvas .ai-assistant-empty p {
+  margin: 0 !important;
+  font-size: 12px !important;
+  line-height: 1.6 !important;
+  color: #64748b !important;
+  max-width: 250px !important;
+  display: block !important;
+}
+
+/* Message Bubbles */
+#root .workflow-canvas .ai-assistant-message {
+  display: flex !important;
+  flex-direction: column !important;
+  border-radius: 14px !important;
+  word-break: break-word !important;
+}
+
+#root .workflow-canvas .ai-assistant-message--user {
+  align-self: flex-end !important;
+  max-width: 86% !important;
+  background: rgba(0, 245, 155, 0.12) !important;
+  color: var(--text-primary, #EDEDED) !important;
+  border: 1px solid rgba(0, 245, 155, 0.25) !important;
+  border-radius: 14px 14px 2px 14px !important;
+  padding: 9px 13px !important;
+  font-size: 13px !important;
+  line-height: 1.55 !important;
+}
+
+#root .workflow-canvas .ai-assistant-message--assistant {
+  align-self: flex-start !important;
+  max-width: 94% !important;
+  background: var(--surface, #11141B) !important;
+  color: var(--text-primary, #EDEDED) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 14px 14px 14px 2px !important;
+  padding: 11px 13px !important;
+  font-size: 13px !important;
+  line-height: 1.6 !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02) !important;
+}
+
+#root .workflow-canvas .ai-assistant-message-meta {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  margin-bottom: 4px !important;
+  font-size: 11px !important;
+  color: #94a3b8 !important;
+  font-weight: 600 !important;
+}
+
+#root .workflow-canvas .ai-assistant-message p {
+  margin: 0 !important;
+  color: inherit !important;
+}
+
+/* Warning Message */
+#root .workflow-canvas .ai-assistant-warning {
+  margin: 0 0 10px 0 !important;
+  padding: 8px 12px !important;
+  border-radius: 10px !important;
+  background: rgba(234, 179, 8, 0.12) !important;
+  border: 1px solid rgba(234, 179, 8, 0.3) !important;
+  color: #fde047 !important;
+  font-size: 11.5px !important;
+  line-height: 1.5 !important;
+}
+
+/* Bottom Composer Dock */
+#root .workflow-canvas .ai-assistant-composer {
+  margin: 0 !important;
+  padding: 10px 14px 12px 14px !important;
+  background: var(--surface-elevated, #171B24) !important;
+  border-top: 1px solid rgba(0, 0, 0, 0.06) !important;
+  border-radius: 0 0 18px 18px !important;
+  flex-shrink: 0 !important;
+  box-shadow: none !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer-box {
+  background: var(--surface, #11141B) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 14px !important;
+  padding: 8px 12px 10px 12px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 4px !important;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  min-height: 84px !important;
+  cursor: text !important;
+  position: relative !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer-box:focus-within {
+  background: var(--surface-elevated, #171B24) !important;
+  border-color: rgba(74, 107, 93, 0.4) !important;
+  box-shadow: 0 0 0 3px rgba(74, 107, 93, 0.08) !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer-box.is-expanded {
+  min-height: 220px !important;
+  height: 280px !important;
+  max-height: 380px !important;
+  background: var(--surface-elevated, #171B24) !important;
+  border-color: rgba(74, 107, 93, 0.45) !important;
+  box-shadow: 0 12px 32px -6px rgba(0, 0, 0, 0.1), 0 0 0 3px rgba(74, 107, 93, 0.1) !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer-topbar {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  min-height: 20px !important;
+  margin-bottom: 2px !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer-tags {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 5px !important;
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer-tools {
+  display: flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  margin-left: auto !important;
+  flex-shrink: 0 !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer-count {
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  color: #94a3b8 !important;
+  background: rgba(0, 0, 0, 0.04) !important;
+  padding: 1px 6px !important;
+  border-radius: 4px !important;
+  letter-spacing: 0.02em !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer-tool-btn {
+  width: 22px !important;
+  height: 22px !important;
+  border-radius: 6px !important;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.04)) !important;
+  background: var(--surface-elevated, #171B24) !important;
+  color: #64748b !important;
+  display: grid !important;
+  place-items: center !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+  padding: 0 !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer-tool-btn:hover {
+  background: var(--surface-hover, #1C222E) !important;
+  color: var(--text-primary, #EDEDED) !important;
+  border-color: rgba(74, 107, 93, 0.3) !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer-tool-btn.is-active {
+  background: rgba(0, 245, 155, 0.15) !important;
+  color: var(--accent-ai, #00F59B) !important;
+  border-color: rgba(0, 245, 155, 0.3) !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer-body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer textarea,
+#root .workflow-canvas .ai-assistant-composer .ai-assistant-composer-input {
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--text-primary, #EDEDED) !important;
+  font-size: 13.5px !important;
+  line-height: 1.6 !important;
+  width: 100% !important;
+  min-height: 48px !important;
+  max-height: 260px !important;
+  resize: none !important;
+  outline: none !important;
+  padding: 0 !important;
+  font-family: inherit !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer-box.is-expanded textarea,
+#root .workflow-canvas .ai-assistant-composer-box.is-expanded .ai-assistant-composer-input {
+  height: 100% !important;
+  max-height: none !important;
+  min-height: 140px !important;
+  font-size: 14px !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer textarea::placeholder {
+  color: #94a3b8 !important;
+  font-size: 13px !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer-actions {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 6px !important;
+  margin-top: 4px !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer-actions .glass-button {
+  height: 32px !important;
+  border-radius: 8px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  padding: 0 10px !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: var(--surface-elevated, #171B24) !important;
+  color: var(--text-secondary, #94A3B8) !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer-actions .glass-button:hover:not(:disabled) {
+  background: var(--surface, #11141B) !important;
+  border-color: rgba(0, 245, 155, 0.3) !important;
+  color: var(--text-primary, #EDEDED) !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer-actions .glass-button--primary,
+#root .workflow-canvas .ai-assistant-composer-actions .glass-button.glass-button--primary,
+#root .workflow-canvas .ai-assistant-composer-actions button[class*="primary"],
+#root .workflow-canvas .ai-assistant-composer-actions button:last-child {
+  background: var(--accent-ai, #00F59B) !important;
+  color: #0B0D10 !important;
+  border: 0 !important;
+  font-weight: 700 !important;
+  box-shadow: 0 2px 8px rgba(0, 245, 155, 0.25) !important;
+  padding: 0 14px !important;
+}
+
+#root .workflow-canvas .ai-assistant-composer-actions .glass-button--primary:hover:not(:disabled),
+#root .workflow-canvas .ai-assistant-composer-actions .glass-button.glass-button--primary:hover:not(:disabled),
+#root .workflow-canvas .ai-assistant-composer-actions button[class*="primary"]:hover:not(:disabled),
+#root .workflow-canvas .ai-assistant-composer-actions button:last-child:hover:not(:disabled) {
+  background: #3d594d !important;
+  color: #ffffff !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 4px 10px rgba(74, 107, 93, 0.3) !important;
+}
+
+#root .workflow-canvas .ai-assistant-drop-hint {
+  font-size: 11px !important;
+  color: #94a3b8 !important;
+  margin-top: 2px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+}
+
+/* ==========================================================================
+   18. Complete Left Studio Navigation Rail UI/UX Overhaul (左侧导航栏全套重构)
+   ========================================================================== */
+
+#root .canvas-workspace-rail {
+  width: 68px !important;
+}
+
+#root .canvas-workspace-rail-main,
+#root .canvas-workspace-rail-footer {
+  width: 68px !important;
+  background: rgba(18, 21, 26, 0.88) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 16px !important;
+  padding: 6px !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  backdrop-filter: blur(20px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(140%) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 4px !important;
+  box-sizing: border-box !important;
+}
+
+#root .canvas-workspace-rail-button,
+#root .canvas-workspace-navigation .canvas-workspace-rail-button,
+#root .workflow-canvas .canvas-workspace-rail-button {
+  width: 100% !important;
+  min-height: 56px !important;
+  height: 56px !important;
+  border-radius: 12px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 3px !important;
+  padding: 6px 2px !important;
+  color: #94A3B8 !important;
+  font-size: 11.5px !important;
+  font-weight: 650 !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0.01em !important;
+  border: 0 !important;
+  background: transparent !important;
+  transition: all 0.16s ease !important;
+  position: relative !important;
+  cursor: pointer !important;
+  box-sizing: border-box !important;
+}
+
+#root .canvas-workspace-rail-button > span:last-child,
+#root .canvas-workspace-navigation .canvas-workspace-rail-button > span:last-child,
+#root .workflow-canvas .canvas-workspace-rail-button > span:last-child {
+  font-size: 11.5px !important;
+  font-weight: 650 !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0.01em !important;
+  color: inherit !important;
+  white-space: nowrap !important;
+  display: block !important;
+  text-align: center !important;
+}
+
+#root .canvas-workspace-rail-icon,
+#root .canvas-workspace-navigation .canvas-workspace-rail-icon,
+#root .workflow-canvas .canvas-workspace-rail-icon {
+  width: 24px !important;
+  height: 24px !important;
+  display: grid !important;
+  place-items: center !important;
+  color: #94A3B8 !important;
+  transition: color 0.16s ease, transform 0.16s ease !important;
+}
+
+#root .canvas-workspace-rail-button:hover,
+#root .canvas-workspace-navigation .canvas-workspace-rail-button:hover {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #EDEDED !important;
+}
+
+#root .canvas-workspace-rail-button:hover .canvas-workspace-rail-icon,
+#root .canvas-workspace-navigation .canvas-workspace-rail-button:hover .canvas-workspace-rail-icon {
+  color: #EDEDED !important;
+  transform: translateY(-1px) !important;
+}
+
+#root .canvas-workspace-rail-button.is-active,
+#root .canvas-workspace-navigation .canvas-workspace-rail-button.is-active {
+  background: rgba(0, 245, 155, 0.1) !important;
+  color: #00F59B !important;
+}
+
+#root .canvas-workspace-rail-button.is-active > span:last-child,
+#root .canvas-workspace-navigation .canvas-workspace-rail-button.is-active > span:last-child {
+  color: #00F59B !important;
+  font-weight: 750 !important;
+}
+
+#root .canvas-workspace-rail-button.is-active .canvas-workspace-rail-icon,
+#root .canvas-workspace-navigation .canvas-workspace-rail-button.is-active .canvas-workspace-rail-icon {
+  color: #00F59B !important;
+  background: transparent !important;
+}
+
+#root .canvas-workspace-rail-button.is-active::before,
+#root .canvas-workspace-navigation .canvas-workspace-rail-button.is-active::before {
+  content: "" !important;
+  position: absolute !important;
+  left: -6px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  width: 3.5px !important;
+  height: 22px !important;
+  border-radius: 0 4px 4px 0 !important;
+  background: #00F59B !important;
+  box-shadow: 0 0 8px #00F59B !important;
+}
+
+#root .workflow-canvas .canvas-workspace-rail-footer,
+#root .workflow-canvas.theme-dark .canvas-workspace-rail-footer {
+  height: auto !important;
+  min-height: 68px !important;
+  padding: 6px !important;
+  border-radius: 16px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+}
+
+#root .workflow-canvas .canvas-workspace-rail-footer .canvas-workspace-rail-button,
+#root .workflow-canvas.theme-dark .canvas-workspace-rail-footer .canvas-workspace-rail-button {
+  height: 56px !important;
+  min-height: 56px !important;
+  width: 100% !important;
+}
+
+/* ==========================================================================
+   19. Canvas Topbar Clean Island Isolation & Overlap Elimination (消除顶栏与品牌卡片重叠)
+   ========================================================================== */
+
+#root .workflow-canvas.workflow-canvas .canvas-topbar.floating-glass-toolbar:not(.canvas-topbar--spatial-island),
+#root .workflow-canvas .canvas-topbar.floating-glass-toolbar:not(.canvas-topbar--spatial-island),
+#root .workflow-canvas .floating-glass-toolbar.canvas-topbar:not(.canvas-topbar--spatial-island),
+#root .workflow-canvas.workflow-canvas .canvas-topbar.floating-glass-toolbar.canvas-topbar--miro {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  pointer-events: none !important;
+  padding: 0 !important;
+}
+
+#root .workflow-canvas .canvas-brand-cluster {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  position: relative !important;
+  pointer-events: auto !important;
+  max-width: none !important;
+  width: auto !important;
+  height: 58px !important;
+}
+
+#root .workflow-canvas .canvas-brand-cluster .canvas-brand,
+#root .workflow-canvas .canvas-brand {
+  position: relative !important;
+  left: auto !important;
+  top: auto !important;
+  box-sizing: border-box !important;
+  width: auto !important;
+  min-width: 190px !important;
+  max-width: 260px !important;
+  height: 58px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  padding: 8px 14px !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 16px !important;
+  background: var(--surface-elevated, #171B24) !important;
+  box-shadow: none !important;
+  backdrop-filter: blur(20px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(140%) !important;
+  pointer-events: auto !important;
+  z-index: 2 !important;
+}
+
+#root .workflow-canvas .canvas-brand-cluster .canvas-topbar-canvas-workspace-button {
+  position: relative !important;
+  left: auto !important;
+  top: auto !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  height: 58px !important;
+  padding: 0 14px !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  border-radius: 16px !important;
+  background: var(--surface-elevated, #171B24) !important;
+  color: #4a6b5d !important;
+  font-size: 12.5px !important;
+  font-weight: 650 !important;
+  box-shadow: none !important;
+  backdrop-filter: blur(20px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(140%) !important;
+  pointer-events: auto !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  transition: all 0.15s ease !important;
+  flex-shrink: 0 !important;
+  z-index: 2 !important;
+}
+
+#root .workflow-canvas .canvas-brand-cluster .canvas-topbar-canvas-workspace-button:hover {
+  background: #e8f0ec !important;
+  color: #244235 !important;
+  border-color: rgba(74, 107, 93, 0.25) !important;
+}
+
+#root .workflow-canvas .canvas-topbar-center,
+#root .workflow-canvas .canvas-topbar-actions {
+  pointer-events: auto !important;
+}
+
+/* Eliminate any old stray history rail elements */
+#root .workflow-canvas .canvas-history-rail {
+  display: none !important;
+}
+
+/* Prompt Focus Mode Statusbar */
+#root .workflow-canvas .node-prompt-focus-statusbar {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 6px 12px !important;
+  background: var(--canvas-surface-subtle, #12151A) !important;
+  border-top: 1px solid var(--node-border, rgba(255, 255, 255, 0.08)) !important;
+  border-bottom-left-radius: var(--radius-element, 12px) !important;
+  border-bottom-right-radius: var(--radius-element, 12px) !important;
+  font-size: 11px !important;
+  color: var(--canvas-text-muted, #94a3b8) !important;
+  user-select: none !important;
+}
+
+#root .workflow-canvas .node-prompt-focus-counter {
+  font-weight: 550 !important;
+  color: var(--canvas-text-secondary, #475569) !important;
+}
+
+#root .workflow-canvas .node-prompt-focus-hint {
+  font-size: 10.5px !important;
+  color: var(--morandi-sage, #4a6b5d) !important;
+  background: var(--morandi-sage-soft, rgba(74, 107, 93, 0.12)) !important;
+  padding: 2px 8px !important;
+  border-radius: 6px !important;
+  font-weight: 600 !important;
+}
+
+/* ==========================================================================
+   20. Connection Action Menu - Morandi Light & Dark Theme Adaptation
+   ========================================================================== */
+
+#root .workflow-canvas .connection-action-menu,
+#root .connection-action-menu {
+  z-index: 70 !important;
+  width: 258px !important;
+  border-radius: 16px !important;
+  padding: 12px 10px 10px !important;
+  background: var(--surface-elevated, #171B24) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: none !important;
+  backdrop-filter: blur(20px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(140%) !important;
+}
+
+#root .workflow-canvas .connection-action-menu__header,
+#root .connection-action-menu__header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 0 4px 8px !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06) !important;
+  margin-bottom: 6px !important;
+  color: var(--text-primary, #EDEDED) !important;
+}
+
+#root .workflow-canvas .connection-action-menu__header strong,
+#root .connection-action-menu__header strong {
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  color: var(--text-primary, #EDEDED) !important;
+  letter-spacing: -0.01em !important;
+}
+
+#root .workflow-canvas .connection-action-menu__header .icon-button,
+#root .workflow-canvas .connection-action-menu__header .canvas-ui-icon-button,
+#root .connection-action-menu__header .icon-button,
+#root .connection-action-menu__header .canvas-ui-icon-button {
+  width: 24px !important;
+  height: 24px !important;
+  display: grid !important;
+  place-items: center !important;
+  border-radius: 8px !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: #64748b !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+}
+
+#root .workflow-canvas .connection-action-menu__header .icon-button:hover,
+#root .workflow-canvas .connection-action-menu__header .canvas-ui-icon-button:hover,
+#root .connection-action-menu__header .icon-button:hover,
+#root .connection-action-menu__header .canvas-ui-icon-button:hover {
+  background: var(--surface-hover, #1C222E) !important;
+  color: var(--text-primary, #EDEDED) !important;
+}
+
+#root .workflow-canvas .connection-action-menu__list,
+#root .connection-action-menu__list {
+  display: grid !important;
+  gap: 4px !important;
+}
+
+#root .workflow-canvas .connection-action-item,
+#root .connection-action-item {
+  display: grid !important;
+  grid-template-columns: 36px minmax(0, 1fr) !important;
+  align-items: center !important;
+  gap: 10px !important;
+  min-height: 48px !important;
+  border: 0 !important;
+  border-radius: 12px !important;
+  padding: 6px 8px !important;
+  color: var(--text-primary, #EDEDED) !important;
+  background: transparent !important;
+  text-align: left !important;
+  cursor: pointer !important;
+  transition: background-color 0.15s ease, transform 0.12s ease !important;
+}
+
+#root .workflow-canvas .connection-action-item:hover,
+#root .connection-action-item:hover {
+  background: var(--surface, #11141B) !important;
+  transform: translateX(1px) !important;
+}
+
+#root .workflow-canvas .connection-action-item__icon,
+#root .connection-action-item__icon {
+  display: grid !important;
+  place-items: center !important;
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 10px !important;
+  color: #4a6b5d !important;
+  background: rgba(74, 107, 93, 0.1) !important;
+  border: 1px solid rgba(74, 107, 93, 0.12) !important;
+  transition: all 0.15s ease !important;
+}
+
+#root .workflow-canvas .connection-action-item:hover .connection-action-item__icon,
+#root .connection-action-item:hover .connection-action-item__icon {
+  color: #244235 !important;
+  background: rgba(74, 107, 93, 0.18) !important;
+  border-color: rgba(74, 107, 93, 0.25) !important;
+}
+
+#root .workflow-canvas .connection-action-item span:last-child,
+#root .connection-action-item span:last-child {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  min-width: 0 !important;
+}
+
+#root .workflow-canvas .connection-action-item strong,
+#root .connection-action-item strong {
+  font-size: 13px !important;
+  font-weight: 650 !important;
+  color: var(--text-primary, #EDEDED) !important;
+  line-height: 1.25 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#root .workflow-canvas .connection-action-item small,
+#root .connection-action-item small {
+  font-size: 11px !important;
+  font-weight: 450 !important;
+  color: #64748b !important;
+  line-height: 1.3 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+/* Dark theme overrides */
+#root .workflow-canvas.theme-dark .connection-action-menu,
+html[data-canvas-theme="dark"] #root .workflow-canvas .connection-action-menu,
+html[data-canvas-theme="dark"] #root .connection-action-menu {
+  background: rgba(24, 28, 27, 0.96) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  box-shadow: none !important;
+}
+
+#root .workflow-canvas.theme-dark .connection-action-menu__header,
+html[data-canvas-theme="dark"] #root .workflow-canvas .connection-action-menu__header,
+html[data-canvas-theme="dark"] #root .connection-action-menu__header {
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+  color: #f1f5f9 !important;
+}
+
+#root .workflow-canvas.theme-dark .connection-action-menu__header strong,
+html[data-canvas-theme="dark"] #root .workflow-canvas .connection-action-menu__header strong,
+html[data-canvas-theme="dark"] #root .connection-action-menu__header strong {
+  color: #f1f5f9 !important;
+}
+
+#root .workflow-canvas.theme-dark .connection-action-menu__header .icon-button,
+#root .workflow-canvas.theme-dark .connection-action-menu__header .canvas-ui-icon-button,
+html[data-canvas-theme="dark"] #root .workflow-canvas .connection-action-menu__header .icon-button,
+html[data-canvas-theme="dark"] #root .workflow-canvas .connection-action-menu__header .canvas-ui-icon-button,
+html[data-canvas-theme="dark"] #root .connection-action-menu__header .icon-button,
+html[data-canvas-theme="dark"] #root .connection-action-menu__header .canvas-ui-icon-button {
+  color: #94a3b8 !important;
+}
+
+#root .workflow-canvas.theme-dark .connection-action-menu__header .icon-button:hover,
+#root .workflow-canvas.theme-dark .connection-action-menu__header .canvas-ui-icon-button:hover,
+html[data-canvas-theme="dark"] #root .workflow-canvas .connection-action-menu__header .icon-button:hover,
+html[data-canvas-theme="dark"] #root .workflow-canvas .connection-action-menu__header .canvas-ui-icon-button:hover,
+html[data-canvas-theme="dark"] #root .connection-action-menu__header .icon-button:hover,
+html[data-canvas-theme="dark"] #root .connection-action-menu__header .canvas-ui-icon-button:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #ffffff !important;
+}
+
+#root .workflow-canvas.theme-dark .connection-action-item,
+html[data-canvas-theme="dark"] #root .workflow-canvas .connection-action-item,
+html[data-canvas-theme="dark"] #root .connection-action-item {
+  color: #f1f5f9 !important;
+}
+
+#root .workflow-canvas.theme-dark .connection-action-item:hover,
+html[data-canvas-theme="dark"] #root .workflow-canvas .connection-action-item:hover,
+html[data-canvas-theme="dark"] #root .connection-action-item:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+#root .workflow-canvas.theme-dark .connection-action-item__icon,
+html[data-canvas-theme="dark"] #root .workflow-canvas .connection-action-item__icon,
+html[data-canvas-theme="dark"] #root .connection-action-item__icon {
+  color: #7eeea8 !important;
+  background: rgba(126, 238, 168, 0.14) !important;
+  border-color: rgba(126, 238, 168, 0.2) !important;
+}
+
+#root .workflow-canvas.theme-dark .connection-action-item:hover .connection-action-item__icon,
+html[data-canvas-theme="dark"] #root .workflow-canvas .connection-action-item:hover .connection-action-item__icon,
+html[data-canvas-theme="dark"] #root .connection-action-item:hover .connection-action-item__icon {
+  color: #b9ff55 !important;
+  background: rgba(185, 255, 85, 0.2) !important;
+}
+
+#root .workflow-canvas.theme-dark .connection-action-item strong,
+html[data-canvas-theme="dark"] #root .workflow-canvas .connection-action-item strong,
+html[data-canvas-theme="dark"] #root .connection-action-item strong {
+  color: #f1f5f9 !important;
+}
+
+#root .workflow-canvas.theme-dark .connection-action-item small,
+html[data-canvas-theme="dark"] #root .workflow-canvas .connection-action-item small,
+html[data-canvas-theme="dark"] #root .connection-action-item small {
+  color: #94a3b8 !important;
+}
 
 
+
+/* ==========================================================================
+   21. Universal Zero-Shadow Flat Aesthetic (全画布纯平极简无阴影规范)
+   ========================================================================== */
+
+#root .workflow-canvas .canvas-node,
+#root .workflow-canvas .free-node,
+#root .workflow-canvas .generator-node,
+#root .workflow-canvas .node-control-dock,
+#root .workflow-canvas .node-preview-stage,
+#root .workflow-canvas .image-preview-node-stage,
+#root .workflow-canvas .result-image-preview,
+#root .workflow-canvas .generator-toolbar,
+#root .workflow-canvas .glass-panel,
+#root .workflow-canvas .canvas-panel,
+#root .workflow-canvas .canvas-menu,
+#root .workflow-canvas .canvas-float,
+#root .workflow-canvas .canvas-brand,
+#root .workflow-canvas .canvas-brand-cluster,
+#root .workflow-canvas .canvas-topbar-canvas-workspace-button,
+#root .workflow-canvas .canvas-workspace-rail,
+#root .workflow-canvas .canvas-workspace-rail-footer,
+#root .workflow-canvas .ai-assistant-sidebar,
+#root .workflow-canvas .canvas-minimap,
+#root .workflow-canvas .canvas-zoom,
+#root .workflow-canvas .canvas-run-queue-trigger,
+#root .workflow-canvas .canvas-node-pie-menu,
+#root .workflow-canvas .canvas-node-pie-menu__action,
+#root .workflow-canvas .canvas-node-pie-menu__center,
+#root .workflow-canvas .canvas-node-pie-menu__search-panel,
+#root .workflow-canvas .connection-action-menu,
+#root .workflow-canvas .generator-model-menu,
+#root .workflow-canvas .canvas-context-menu,
+#root .workflow-canvas .canvas-pan-settings-popover,
+#root .workflow-canvas .canvas-api-settings-popover,
+#root .workflow-canvas .canvas-quick-create-popover,
+#root .workflow-canvas .node-control-dock button,
+#root .workflow-canvas .generate-submit-button,
+#root .workflow-canvas .primary-button,
+#root .workflow-canvas .floating-glass-toolbar {
+  box-shadow: none !important;
+}
+
+#root .workflow-canvas .canvas-node,
+#root .workflow-canvas .node-control-dock,
+#root .workflow-canvas .connection-action-menu,
+#root .workflow-canvas .generator-model-menu,
+#root .workflow-canvas .canvas-brand,
+#root .workflow-canvas .ai-assistant-sidebar {
+  border: 1px solid var(--node-border, rgba(0, 0, 0, 0.08)) !important;
+}
+
+#root .workflow-canvas .canvas-node.is-selected,
+#root .workflow-canvas .canvas-node.selected,
+#root .workflow-canvas .canvas-node:is(.is-selected, .selected) {
+  box-shadow: 0 0 0 2px var(--morandi-sage, #4a6b5d) !important;
+}
+
+#root .workflow-canvas.theme-dark .canvas-node.is-selected,
+#root .workflow-canvas.theme-dark .canvas-node.selected,
+html[data-canvas-theme="dark"] #root .workflow-canvas .canvas-node:is(.is-selected, .selected) {
+  box-shadow: 0 0 0 2px var(--canvas-vision-lime, #b9ff55) !important;
+}

@@ -8,6 +8,7 @@ import type {
   CanvasNodeData,
   CanvasPoint,
   CanvasPrefs,
+  CanvasViewMode,
 } from '../../types';
 import type { ImageAssetRecord } from '../../utils/assetRepository';
 import type { ImageGridSplitSpec } from '../features/image-preview/imageGridSplit';
@@ -79,6 +80,12 @@ interface UseWorkflowCanvasStableActionsOptions {
   pasteCanvasClipboard: () => boolean;
   pasteImageFromClipboard: (event: ClipboardEvent) => void;
   undoCanvas: () => boolean;
+  redoCanvas?: () => boolean;
+  selectAllNodes?: () => void;
+  duplicateSelection?: () => void;
+  zoomIn?: () => void;
+  zoomOut?: () => void;
+  resetZoom?: () => void;
   deleteCanvasEdge: (id: string) => void;
   deleteNodesWithAssets: (ids: string[]) => any;
 }
@@ -147,6 +154,12 @@ export function useWorkflowCanvasStableActions({
   pasteCanvasClipboard,
   pasteImageFromClipboard,
   undoCanvas,
+  redoCanvas,
+  selectAllNodes,
+  duplicateSelection,
+  zoomIn,
+  zoomOut,
+  resetZoom,
   deleteCanvasEdge,
   deleteNodesWithAssets,
 }: UseWorkflowCanvasStableActionsOptions) {
@@ -169,6 +182,12 @@ export function useWorkflowCanvasStableActions({
     pasteCanvasClipboard,
     pasteImageFromClipboard,
     undoCanvas,
+    redoCanvas,
+    selectAllNodes,
+    duplicateSelection,
+    zoomIn,
+    zoomOut,
+    resetZoom,
   });
 
   const stableStartNodeDrag = useStableEvent(startNodeDrag);
@@ -229,6 +248,7 @@ export function useWorkflowCanvasStableActions({
   const stableAddEcommercePosterNode = useStableEvent(() => addNode(ECOMMERCE_POSTER_NODE_TYPE, toWorld(window.innerWidth / 2 - 360, 180)));
   const stableAddImageGenerationNode = useStableEvent(() => addImageGenerationNode(toWorld(window.innerWidth / 2 - 280, 180)));
   const stableAddVideoNode = useStableEvent(() => addNode('video', toWorld(window.innerWidth / 2 - 260, 180)));
+  const stableAddLoopNode = useStableEvent(() => addNode('loop', toWorld(window.innerWidth / 2 - 240, 180)));
   const stableAddVideoReferenceTemplate = useStableEvent(() => addVideoReferenceTemplate(toWorld(window.innerWidth / 2 - 780, 180)));
   const stableRunSelectedNode = useStableEvent(() => {
     void runSelectedNode();
@@ -240,6 +260,7 @@ export function useWorkflowCanvasStableActions({
   const stableOpenCanvasImport = useStableEvent(openCanvasImportPicker);
   const stableOpenCleanupDialog = useStableEvent(openCleanupDialog);
   const stableClearCanvas = useStableEvent(clearCanvas);
+  const stableSetViewMode = useStableEvent((viewMode: CanvasViewMode) => updateCanvasPrefs({ viewMode }));
   const stableToggleMinimap = useStableEvent(() => updateCanvasPrefs({ showMinimap: !canvasPrefs.showMinimap }));
   const stableToggleKnowledgePanel = useStableEvent(() => {
     const nextOpen = !knowledgePanelOpen;
@@ -325,6 +346,7 @@ export function useWorkflowCanvasStableActions({
     stableAddEcommercePosterNode,
     stableAddImageGenerationNode,
     stableAddVideoNode,
+    stableAddLoopNode,
     stableAddVideoReferenceTemplate,
     stableRunSelectedNode,
     stableRunSelectedGenerators,
@@ -332,6 +354,7 @@ export function useWorkflowCanvasStableActions({
     stableOpenCanvasImport,
     stableOpenCleanupDialog,
     stableClearCanvas,
+    stableSetViewMode,
     stableToggleMinimap,
     stableToggleKnowledgePanel,
     stableOpenSystemAnnouncement,

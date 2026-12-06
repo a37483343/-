@@ -63,7 +63,11 @@ const EdgeItem = memo(function EdgeItem({
   const pathD = edgePath(nodeHandlePoint(from, edge.fromHandle), nodeHandlePoint(to, edge.toHandle));
 
   return (
-    <g>
+    <g className={`canvas-edge-group ${selected ? 'is-selected' : ''} ${runningEdge ? 'is-running' : ''}`}>
+      <path
+        className={`canvas-edge-ambient-glow ${selected || runningEdge ? 'is-active' : ''}`}
+        d={pathD}
+      />
       <path
         ref={registerVisible}
         data-edge-id={edge.id}
@@ -72,11 +76,21 @@ const EdgeItem = memo(function EdgeItem({
           'connection-path',
           selected ? 'is-selected active' : '',
           hovered ? 'is-edge-hovered' : '',
-          runningEdge ? 'is-running active' : '',
+          runningEdge ? 'is-running active has-particle-flow' : '',
           `canvas-edge--${edge.type}`,
         ].filter(Boolean).join(' ')}
         d={pathD}
       />
+      <path
+        className="canvas-edge-idle-stream"
+        d={pathD}
+      />
+      {(runningEdge || selected) ? (
+        <path
+          className="canvas-edge-particle-pulse"
+          d={pathD}
+        />
+      ) : null}
       <path
         ref={registerHit}
         data-edge-id={edge.id}

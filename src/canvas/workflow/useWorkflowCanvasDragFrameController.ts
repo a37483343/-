@@ -11,6 +11,7 @@ import { latestPointerClientPoint } from '../features/interaction/canvasInteract
 import type { SelectionBox } from '../features/selection/selectionBox';
 import { useStableEvent } from '../hooks/useStableCanvasValues';
 import type { CanvasNodeData, CanvasPoint, CanvasSize, CanvasViewport } from '../../types';
+import { globalCameraPhysics } from '../interaction/canvasCameraPhysics';
 
 interface NodeDragFrameController {
   flushPendingFrame: () => void;
@@ -71,6 +72,9 @@ export function useWorkflowCanvasDragFrameController<TConnectionDraft>({
   const dragPointRef = useRef<CanvasClientPoint | null>(null);
 
   const beginPanInteraction = useStableEvent((clientX: number, clientY: number, pointerId: number) => {
+    globalCameraPhysics.stopGlide();
+    globalCameraPhysics.resetSamples();
+    globalCameraPhysics.recordSample({ x: clientX, y: clientY });
     beginViewportPanInteraction();
     dragRef.current = createPanDragState({
       pointerId,
@@ -93,6 +97,7 @@ export function useWorkflowCanvasDragFrameController<TConnectionDraft>({
     const activeNodes = nodesRef.current;
 
     if (drag.kind === 'pan') {
+      globalCameraPhysics.recordSample({ x: point.clientX, y: point.clientY });
       const nextViewport = viewportForPanDrag(drag, point, activeViewport, normalizeCanvasViewport);
       applyViewport(nextViewport, { persist: false, syncGrid: false, syncRaster: true });
       maybeSyncPanCullingViewport(nextViewport, cullingEnabled, cullingOverscanScreen);

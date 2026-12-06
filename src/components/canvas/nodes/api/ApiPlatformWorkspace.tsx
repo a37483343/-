@@ -29,7 +29,7 @@ import { RunningHubH3Settings } from './RunningHubH3Settings';
 import { RunningHubKeyDialog } from './RunningHubKeyDialog';
 import { VideoMediaUploadSettings } from './VideoMediaUploadSettings';
 
-type PlatformProtocol = 'openai' | 'gemini' | 'volcengine';
+type PlatformProtocol = 'openai' | 'grok' | 'gemini' | 'volcengine';
 
 interface ApiPlatformWorkspaceProps {
   platform: ApiPlatformGroup;
@@ -193,6 +193,9 @@ function platformProtocol(platform: ApiPlatformGroup): PlatformProtocol {
   if (platform.text?.providerType === 'gemini' || platform.image?.type === 'gemini') {
     return 'gemini';
   }
+  if (platform.text?.providerType === 'grok' || /api\.x\.ai/i.test(platform.baseUrl) || /grok/i.test(platform.name)) {
+    return 'grok';
+  }
   if (platform.video?.protocol === 'ark-content-generation' && !platform.text && !platform.image) {
     return 'volcengine';
   }
@@ -314,6 +317,8 @@ export function ApiPlatformWorkspace({
     ? 'RunningHub AI App'
     : platformProtocol(platform) === 'gemini'
     ? 'Gemini 协议'
+    : platformProtocol(platform) === 'grok'
+      ? 'Grok / xAI 协议'
     : platformProtocol(platform) === 'volcengine'
       ? '方舟 / Ark 视频'
       : 'OpenAI 兼容';
@@ -487,6 +492,7 @@ export function ApiPlatformWorkspace({
                   onChange={(event) => onChangeProtocol(event.target.value as PlatformProtocol)}
                 >
                   <option value="openai">OpenAI 兼容</option>
+                  <option value="grok">Grok / xAI</option>
                   <option value="gemini">Gemini 协议</option>
                   <option value="volcengine">方舟 / Ark 视频</option>
                 </select>

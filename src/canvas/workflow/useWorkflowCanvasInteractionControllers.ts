@@ -377,7 +377,9 @@ export function useWorkflowCanvasInteractionControllers({
     viewportRef: refs.viewportRef,
     toCanvasScreen: viewport.toCanvasScreen,
     zoomViewportAtScreenPoint: viewport.zoomViewportAtScreenPoint,
+    applyViewport: viewport.applyViewport,
     beginViewportZoomInteraction: interactionDom.beginViewportZoomInteraction,
+    beginViewportPanInteraction: interactionDom.beginViewportPanInteraction,
     scheduleInteractionCommit: interactionDom.scheduleInteractionCommit,
   });
 

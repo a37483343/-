@@ -44,6 +44,7 @@ export function useWorkflowCanvasWorkspaceRailProps({
       onCreateImageNode: () => runWithInspector(stableActions.stableAddImageGenerationNode),
       onCreateVideoNode: () => runWithInspector(stableActions.stableAddVideoNode),
       onCreatePromptNode: () => runWithInspector(stableActions.stableAddPromptNode),
+      onCreateLoopNode: () => runWithInspector(stableActions.stableAddLoopNode),
       onCreateEcommercePoster: () => runWithInspector(stableActions.stableAddEcommercePosterNode),
       onCreateVideoReferenceTemplate: stableActions.stableAddVideoReferenceTemplate,
       onImportImage: openImageFilePicker,

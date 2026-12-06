@@ -181,6 +181,16 @@ export function useWorkflowCanvasPresentationController({
     pasteCanvasClipboard: execution.pasteCanvasClipboard,
     pasteImageFromClipboard: execution.pasteImageFromClipboard,
     undoCanvas: stores.undoCanvas,
+    redoCanvas: stores.redoCanvas,
+    selectAllNodes: () => selection.selectCanvasNodes(graph.nodes.map((node) => node.id)),
+    duplicateSelection: () => {
+      if (execution.copyCanvasSelection()) {
+        execution.pasteCanvasClipboard();
+      }
+    },
+    zoomIn: () => viewport.zoomViewportFromCenter(1.2),
+    zoomOut: () => viewport.zoomViewportFromCenter(1 / 1.2),
+    resetZoom: () => viewport.fitCanvasContent(),
     deleteCanvasEdge: mutations.deleteCanvasEdge,
     deleteNodesWithAssets: execution.deleteNodesWithAssets,
   });
@@ -329,6 +339,7 @@ export function useWorkflowCanvasPresentationController({
       apiSettingsOpen: floating.apiSettingsOpen,
       canvasPrefs: stores.canvasPrefs,
       setAiAssistantCollapsed: assistantWorkspace.setAiAssistantCollapsed,
+      aiAssistantCollapsed: assistantWorkspace.aiAssistantCollapsed,
       layoutInspectorOpen,
       layoutIssueCount: layoutReport.totalIssues,
       onAutoLayout: execution.autoLayoutCanvas,

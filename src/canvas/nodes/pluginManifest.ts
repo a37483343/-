@@ -13,6 +13,7 @@ export type CanvasNodePluginExecution =
 export type CanvasNodePluginExecutorKey =
   | 'agent'
   | 'generator'
+  | 'loop'
   | 'meta-instruction'
   | 'video';
 

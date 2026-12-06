@@ -1,17 +1,17 @@
 /* Project hub V2: light Morandi & liquid frosted glass */
 .project-hub-shell {
-  --project-hub-bg: #f5f6f8;
-  --project-hub-shell: rgba(255, 255, 255, 0.85);
-  --project-hub-surface: #ffffff;
-  --project-hub-surface-2: #f8fafc;
-  --project-hub-surface-3: #eef1f5;
-  --project-hub-border: rgba(0, 0, 0, 0.08);
-  --project-hub-border-strong: rgba(0, 0, 0, 0.14);
-  --project-hub-text: #18191b;
-  --project-hub-muted: #5e6673;
-  --project-hub-muted-2: #8a94a4;
-  --project-hub-lime: #242831;
-  --project-hub-lime-soft: rgba(36, 40, 49, 0.08);
+  --project-hub-bg: var(--background-primary, #080A0F);
+  --project-hub-shell: var(--surface, #11141B);
+  --project-hub-surface: var(--surface-elevated, #171B24);
+  --project-hub-surface-2: var(--surface-hover, #1C222E);
+  --project-hub-surface-3: #222938;
+  --project-hub-border: var(--border-default, rgba(255, 255, 255, 0.08));
+  --project-hub-border-strong: rgba(255, 255, 255, 0.16);
+  --project-hub-text: var(--text-primary, #F5F7FA);
+  --project-hub-muted: var(--text-secondary, #A7AFBE);
+  --project-hub-muted-2: var(--text-muted, #697386);
+  --project-hub-lime: var(--accent-ai, #4ADE80);
+  --project-hub-lime-soft: rgba(74, 222, 128, 0.12);
   --project-hub-green: #4a6b5d;
   --project-hub-cyan: #4f6785;
   box-sizing: border-box;
@@ -84,7 +84,7 @@
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 12px;
   color: var(--project-hub-text);
-  background: #ffffff;
+  background: var(--surface-elevated, #171B24);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
 }
 
@@ -218,7 +218,7 @@
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 999px;
   color: #5e6673;
-  background: #ffffff;
+  background: var(--surface-elevated, #171B24); color: var(--text-secondary, #A7AFBE);
   font-size: 8px;
   font-style: normal;
   line-height: 1;
@@ -229,7 +229,7 @@
 .project-hub-nav-item.is-canvas-entry > em {
   border-color: rgba(36, 40, 49, 0.2);
   color: #242831;
-  background: #ffffff;
+  background: var(--surface-hover, #1C222E); color: var(--accent-ai, #4ADE80);
 }
 
 .project-hub-nav-item > i {
@@ -342,14 +342,13 @@
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 8px;
   color: #18191b;
-  background: #ffffff;
+  background: var(--surface-elevated, #171B24);
   cursor: pointer;
 }
 
-.project-account-trigger:hover,
-.project-account-trigger:focus-visible {
+.project-account-trigger:hover, .project-account-trigger:focus-visible {
   border-color: rgba(36, 40, 49, 0.2);
-  background: #f8fafc;
+  background: var(--surface-hover, #1C222E);
 }
 
 
@@ -547,7 +546,7 @@
   padding: 16px 20px 16px 16px;
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 14px;
-  background: #ffffff;
+  background: var(--surface, #11141B);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 12px 32px -4px rgba(0, 0, 0, 0.06);
 }
 
@@ -570,7 +569,7 @@
   overflow: hidden;
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 12px;
-  background: #f8fafc;
+  background: var(--surface-elevated, #171B24);
 }
 
 .project-canvas-map-label {
@@ -894,7 +893,7 @@
   grid-template-rows: auto 1fr auto;
   gap: 14px;
   padding: 22px;
-  background: #ffffff;
+  background: var(--surface, #11141B);
 }
 
 .project-ops-project-context {
@@ -1050,7 +1049,7 @@
   padding: 14px;
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.85);
+  background: var(--surface, #11141B);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 8px 24px -4px rgba(0, 0, 0, 0.05);
   transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
 }
@@ -1058,7 +1057,7 @@
 .project-hub-frame .project-card:hover {
   transform: none;
   border-color: #242831;
-  background: #ffffff;
+  background: var(--surface-elevated, #171B24);
   box-shadow: 0 12px 32px -4px rgba(0, 0, 0, 0.08);
 }
 
@@ -1094,7 +1093,7 @@
   margin-top: 12px;
   border: 1px solid rgba(0, 0, 0, 0.06);
   border-radius: 10px;
-  background: #f8fafc;
+  background: var(--surface-elevated, #171B24);
 }
 
 .project-hub-frame .project-preview::after {
@@ -1115,7 +1114,7 @@
 .project-hub-frame .project-card-actions > .ghost-button:first-child {
   border: 1px solid rgba(0, 0, 0, 0.08);
   color: #18191b;
-  background: #f8fafc;
+  background: var(--surface-elevated, #171B24);
 }
 
 

@@ -35,6 +35,7 @@ export const useWorkflowStore = create<WorkflowStore>((set, get, store) => ({
   currentProjectId: initialProjectId,
   currentCanvasId: initialCanvasId,
   canvasUndoStack: [],
+  canvasRedoStack: [],
   ...createWorkflowProjectSlice(set, get, store),
   ...createWorkflowGraphSlice(set, get, store),
   ...createWorkflowSelectionSlice(set, get, store),

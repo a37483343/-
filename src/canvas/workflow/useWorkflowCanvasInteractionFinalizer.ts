@@ -11,6 +11,7 @@ import {
 } from '../features/interaction/canvasInteractionSession';
 import type { CanvasPoint, CanvasViewport } from '../../types';
 import type { NodeDragSession } from '../hooks/useNodeDragController';
+import { globalCameraPhysics } from '../interaction/canvasCameraPhysics';
 
 type DragState = CanvasInteractionDragState;
 
@@ -142,7 +143,17 @@ export function useWorkflowCanvasInteractionFinalizer({
       }
     }
     if (drag?.kind === 'pan') {
-      commitViewportInteraction(viewportRef.current);
+      const velocity = globalCameraPhysics.computeVelocity();
+      const speed = Math.hypot(velocity.vx, velocity.vy);
+      if (speed > 0.08) {
+        globalCameraPhysics.startMomentumPan(velocity, {
+          viewport: viewportRef.current,
+          applyViewportDom: (vp, opts) => applyViewport(vp, { persist: false, ...opts }),
+          commitViewport: commitViewportInteraction,
+        });
+      } else {
+        commitViewportInteraction(viewportRef.current);
+      }
     }
     clearNodePreviewPositions();
     clearNodePreviewSizes();

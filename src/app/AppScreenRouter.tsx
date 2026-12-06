@@ -19,7 +19,7 @@ interface AppScreenRouterProps {
 export function AppScreenRouter({ controller }: AppScreenRouterProps) {
   const [routePath, setRoutePath] = useState(() => typeof window === 'undefined' ? '/' : window.location.pathname);
   const {
-    appState, assetLibraryOpen, currentProjectName, deleteTargetProject, deletingProjectId,
+    appState, previewByProject, assetLibraryOpen, currentProjectName, deleteTargetProject, deletingProjectId,
     pushToast, workspaceNavigation, cancelDeleteProject, closeAssetLibraryDialog,
     confirmDeleteProject, createAndEnterProject, enterProject,
     exportExistingProject, importProjectPackageFile, openAssetLibraryDialog,
@@ -99,15 +99,15 @@ export function AppScreenRouter({ controller }: AppScreenRouterProps) {
     <Suspense fallback={<main className="app-shell app-shell--canvas-first" aria-busy="true" />}>
       <CanvasProjectWorkspace
         projects={appState.projects} currentProjectId={appState.currentProjectId}
-        onCreateProject={() => navigateProduct('/canvas', createAndEnterProject)}
+        onCreateProject={(options) => navigateProduct('/canvas', () => createAndEnterProject(options))}
         onImportProjectPackage={(file) => void importProjectPackageFile(file)} onOpenAssetLibrary={openAssetLibraryDialog}
-        onOpenCanvasWorkspace={(projectId) => navigateProduct('/canvas', () => openCanvasWorkspaceForProject(projectId))}
+        onOpenCanvasWorkspace={(projectId) => navigateProduct('/canvas', () => enterProject(projectId))}
         onOpenImageStudio={(projectId) => navigateProduct('/canvas', () => openImageStudioForProject(projectId))}
         onOpenVideoStudio={(projectId) => navigateProduct('/canvas', () => openVideoStudioForProject(projectId))}
         onOpenSettings={(projectId) => navigateProduct('/canvas', () => openSettingsForProject(projectId))}
-        onEnterProject={enterProject} onReturnCurrent={returnToCurrentCanvas} onRenameProject={renameExistingProject}
+        onEnterProject={(projectId) => navigateProduct('/canvas', () => enterProject(projectId))} onReturnCurrent={returnToCurrentCanvas} onRenameProject={renameExistingProject}
         onExportProject={(projectId) => void exportExistingProject(projectId)} onDeleteProject={requestDeleteProject}
-        previewByProject={{}}
+        previewByProject={previewByProject}
       />
       {deleteTargetProject ? <CanvasProjectDeleteDialog project={deleteTargetProject} deleting={deletingProjectId === deleteTargetProject.id} onCancel={cancelDeleteProject} onConfirm={() => void confirmDeleteProject()} /> : null}
       {assetLibraryOpen ? (

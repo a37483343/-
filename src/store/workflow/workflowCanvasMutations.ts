@@ -2,7 +2,7 @@ import { PORTS } from '../../canvas/nodeRegistry';
 import { normalizeReferenceInputHandles } from '../../canvas/referenceInputSlots';
 import type { CanvasEdgeData, CanvasNodeData } from '../../types';
 import { buildCanvasEdge } from './workflowCanvasEdgeNormalization';
-import { canvasEdgeKey, pushCanvasUndoSnapshot, sameStringList } from './workflowCanvasHistory';
+import { canvasEdgeKey, captureCanvasUndoSnapshot, pushCanvasUndoSnapshot, sameStringList } from './workflowCanvasHistory';
 import {
   normalizeCanvasEdges,
   normalizeCanvasNodes,
@@ -21,6 +21,12 @@ function canvasUndoStackForMutation(state: WorkflowStore, options?: CanvasMutati
     : pushCanvasUndoSnapshot(state);
 }
 
+function canvasRedoStackForMutation(state: WorkflowStore, options?: CanvasMutationOptions) {
+  return options?.undo === false || options?.persist === false
+    ? state.canvasRedoStack
+    : [];
+}
+
 function canvasNodePatchChanged(node: CanvasNodeData, patch: Partial<CanvasNodeData>) {
   return Object.entries(patch).some(([key, value]) => node[key as keyof CanvasNodeData] !== value);
 }
@@ -37,6 +43,7 @@ export function addCanvasNodeState(
     selectedCanvasNodeIds: [node.id],
     selectedCanvasEdgeId: undefined,
     canvasUndoStack: canvasUndoStackForMutation(state, options),
+    canvasRedoStack: canvasRedoStackForMutation(state, options),
   };
 }
 
@@ -55,6 +62,7 @@ export function addCanvasNodesState(
     selectedCanvasNodeIds: nodes.map((node) => node.id),
     selectedCanvasEdgeId: undefined,
     canvasUndoStack: canvasUndoStackForMutation(state, options),
+    canvasRedoStack: canvasRedoStackForMutation(state, options),
   };
 }
 
@@ -81,6 +89,7 @@ export function updateCanvasNodeState(
     ...state,
     canvasNodes,
     canvasUndoStack: canvasUndoStackForMutation(state, options),
+    canvasRedoStack: canvasRedoStackForMutation(state, options),
   };
 }
 
@@ -108,6 +117,7 @@ export function moveCanvasNodesState(
     ...state,
     canvasNodes,
     canvasUndoStack: canvasUndoStackForMutation(state, options),
+    canvasRedoStack: canvasRedoStackForMutation(state, options),
   };
 }
 
@@ -135,6 +145,7 @@ export function updateCanvasNodesState(
     ...state,
     canvasNodes,
     canvasUndoStack: canvasUndoStackForMutation(state, options),
+    canvasRedoStack: canvasRedoStackForMutation(state, options),
   };
 }
 
@@ -163,6 +174,7 @@ export function deleteCanvasNodesState(
       ? state.selectedCanvasEdgeId
       : undefined,
     canvasUndoStack: canvasUndoStackForMutation(state, options),
+    canvasRedoStack: canvasRedoStackForMutation(state, options),
   };
 }
 
@@ -256,6 +268,7 @@ export function addCanvasEdgeState(
       selectedCanvasNodeIds: [],
       selectedCanvasNodeId: undefined,
       canvasUndoStack: canvasUndoStackForMutation(state, options),
+    canvasRedoStack: canvasRedoStackForMutation(state, options),
     },
   };
 }
@@ -300,6 +313,7 @@ export function addCanvasEdgesState(
       selectedCanvasNodeIds: [],
       selectedCanvasNodeId: undefined,
       canvasUndoStack: canvasUndoStackForMutation(state, options),
+    canvasRedoStack: canvasRedoStackForMutation(state, options),
     },
   };
 }
@@ -321,6 +335,7 @@ export function deleteCanvasEdgeState(
     canvasEdges,
     selectedCanvasEdgeId: state.selectedCanvasEdgeId === id ? undefined : state.selectedCanvasEdgeId,
     canvasUndoStack: canvasUndoStackForMutation(state, options),
+    canvasRedoStack: canvasRedoStackForMutation(state, options),
   };
 }
 
@@ -353,6 +368,7 @@ export function setCanvasGraphState(
     selectedCanvasNodeIds: [],
     selectedCanvasEdgeId: undefined,
     canvasUndoStack: canvasUndoStackForMutation(state, options),
+    canvasRedoStack: canvasRedoStackForMutation(state, options),
   };
 }
 
@@ -368,6 +384,7 @@ export function clearCanvasGraphState(state: WorkflowStore, options?: CanvasMuta
     selectedCanvasNodeIds: [],
     selectedCanvasEdgeId: undefined,
     canvasUndoStack: canvasUndoStackForMutation(state, options),
+    canvasRedoStack: canvasRedoStackForMutation(state, options),
   };
 }
 
@@ -376,6 +393,7 @@ export function undoCanvasState(state: WorkflowStore): { state: WorkflowStore; r
   if (!snapshot) {
     return { state, restored: false };
   }
+  const currentSnapshot = captureCanvasUndoSnapshot(state);
   return {
     restored: true,
     state: {
@@ -386,6 +404,28 @@ export function undoCanvasState(state: WorkflowStore): { state: WorkflowStore; r
       selectedCanvasNodeIds: snapshot.selectedCanvasNodeIds,
       selectedCanvasEdgeId: snapshot.selectedCanvasEdgeId,
       canvasUndoStack: state.canvasUndoStack.slice(0, -1),
+      canvasRedoStack: [...(state.canvasRedoStack || []), currentSnapshot],
+    },
+  };
+}
+
+export function redoCanvasState(state: WorkflowStore): { state: WorkflowStore; restored: boolean } {
+  const snapshot = state.canvasRedoStack?.at(-1);
+  if (!snapshot) {
+    return { state, restored: false };
+  }
+  const currentSnapshot = captureCanvasUndoSnapshot(state);
+  return {
+    restored: true,
+    state: {
+      ...state,
+      canvasNodes: snapshot.canvasNodes,
+      canvasEdges: snapshot.canvasEdges,
+      selectedCanvasNodeId: snapshot.selectedCanvasNodeId,
+      selectedCanvasNodeIds: snapshot.selectedCanvasNodeIds,
+      selectedCanvasEdgeId: snapshot.selectedCanvasEdgeId,
+      canvasUndoStack: [...state.canvasUndoStack, currentSnapshot],
+      canvasRedoStack: state.canvasRedoStack.slice(0, -1),
     },
   };
 }

@@ -24,6 +24,7 @@ export const createWorkflowProjectSlice: WorkflowStoreSlice<WorkflowProjectActio
       currentProjectId: projectId,
       currentCanvasId: canvasId,
       canvasUndoStack: [],
+      canvasRedoStack: [],
     });
   },
   loadCanvas: (projectId, canvasId) => {
@@ -34,6 +35,7 @@ export const createWorkflowProjectSlice: WorkflowStoreSlice<WorkflowProjectActio
       currentProjectId: projectId,
       currentCanvasId: canvasId,
       canvasUndoStack: [],
+      canvasRedoStack: [],
     });
   },
   resetForProject: (projectId) => {
@@ -45,6 +47,7 @@ export const createWorkflowProjectSlice: WorkflowStoreSlice<WorkflowProjectActio
       currentProjectId: projectId,
       currentCanvasId: primaryCanvas.id,
       canvasUndoStack: [],
+      canvasRedoStack: [],
     };
     persistWorkflowState(next, { immediate: true });
     set(next);
@@ -63,6 +66,7 @@ export const createWorkflowProjectSlice: WorkflowStoreSlice<WorkflowProjectActio
       currentProjectId: projectId,
       currentCanvasId: canvasId,
       canvasUndoStack: [],
+      canvasRedoStack: [],
     };
     persistWorkflowState(next, { immediate: true });
     set(next);
@@ -74,6 +78,7 @@ export const createWorkflowProjectSlice: WorkflowStoreSlice<WorkflowProjectActio
       currentProjectId: undefined,
       currentCanvasId: undefined,
       canvasUndoStack: [],
+      canvasRedoStack: [],
     });
   },
 });

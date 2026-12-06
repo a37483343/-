@@ -6,7 +6,12 @@ import { useWorkflowStore } from '../store/workflowStore';
 import { hasPendingWorkflowPersistence } from '../store/workflow/workflowPersistence';
 import type { Project } from '../types';
 import { downloadCanvasProjectPackage, importCanvasProjectPackage } from '../utils/canvasProjectPackage';
-import { refreshProjectPreview } from '../utils/projectPreview';
+import {
+  getCachedProjectPreview,
+  refreshProjectPreview,
+  PROJECT_PREVIEW_CHANGED_EVENT,
+  type ProjectPreviewResult,
+} from '../utils/projectPreview';
 import { broadcastProjectsChanged, subscribeCanvasProjectSync } from '../utils/projectSync';
 import {
   getInitialAppState,
@@ -33,8 +38,38 @@ export function useAppController() {
     [appState.currentProjectId, appState.projects],
   );
 
+  const [previewByProject, setPreviewByProject] = useState<Record<string, ProjectPreviewResult>>({});
+
   useEffect(() => {
     syncCanvasThemeDataset();
+  }, []);
+
+  useEffect(() => {
+    const initial: Record<string, ProjectPreviewResult> = {};
+    for (const project of appState.projects) {
+      const cached = getCachedProjectPreview(project.id);
+      if (cached) {
+        initial[project.id] = cached;
+      } else {
+        scheduleAppIdle(() => {
+          void refreshProjectPreview(project.id);
+        }, 120);
+      }
+    }
+    setPreviewByProject((prev) => ({ ...initial, ...prev }));
+  }, [appState.projects]);
+
+  useEffect(() => {
+    function handlePreviewChanged(event: Event) {
+      const custom = event as CustomEvent<{ projectId: string; preview: ProjectPreviewResult }>;
+      if (!custom.detail?.projectId) return;
+      setPreviewByProject((prev) => ({
+        ...prev,
+        [custom.detail.projectId]: custom.detail.preview,
+      }));
+    }
+    window.addEventListener(PROJECT_PREVIEW_CHANGED_EVENT, handlePreviewChanged);
+    return () => window.removeEventListener(PROJECT_PREVIEW_CHANGED_EVENT, handlePreviewChanged);
   }, []);
 
   useEffect(() => {
@@ -144,7 +179,7 @@ export function useAppController() {
   }
 
   function openCanvasWorkspaceForProject(projectId: string) {
-    openWorkspaceScreenForProject('canvas-workspace', projectId, 'projects');
+    openWorkspaceScreenForProject('canvas', projectId, 'projects');
   }
 
   function openStudio(mode: StudioMode) {
@@ -166,9 +201,86 @@ export function useAppController() {
     setAppState((state) => ({ ...state, screen: 'canvas', currentProjectId: projectId, returnScreen: 'canvas' }));
   }
 
-  function createAndOpenProject(screen: WorkspaceView | Extract<AppScreen, 'canvas-workspace'>) {
-    const project = projectRepository.createProject();
-    useWorkflowStore.getState().resetForProject(project.id);
+  function createAndOpenProject(
+    screen: WorkspaceView | Extract<AppScreen, 'canvas-workspace'>,
+    options?: {
+      name?: string;
+      initialPrompt?: string;
+      template?: 'text-to-image' | 'video-flow' | 'ecommerce' | 'blank';
+    },
+  ) {
+    const projectName = options?.name || (options?.initialPrompt ? `${options.initialPrompt.slice(0, 14)}...` : undefined);
+    const project = projectRepository.createProject(projectName);
+    const workflow = useWorkflowStore.getState();
+    workflow.resetForProject(project.id);
+
+    if (options?.template === 'text-to-image' || options?.initialPrompt) {
+      const promptText = options.initialPrompt || '高品质电影质感概念插画，体积光，虚幻引擎5渲染，8K细节';
+      const promptNode = workflow.addCanvasNode('text', { x: 120, y: 220 }, {
+        title: '创意提示词',
+        prompt: promptText,
+      });
+      const generatorNode = workflow.addCanvasNode('model-call', { x: 520, y: 190 }, {
+        title: 'AI 图像生成器',
+      });
+      workflow.addCanvasEdge({
+        fromNodeId: promptNode.id,
+        fromHandle: 'right',
+        fromPortId: 'text-out',
+        toNodeId: generatorNode.id,
+        toHandle: 'left',
+        toPortId: 'generator-prompt-in',
+        type: 'prompt',
+      });
+    } else if (options?.template === 'video-flow') {
+      const promptNode = workflow.addCanvasNode('text', { x: 80, y: 220 }, {
+        title: '分镜提示词',
+        prompt: '慢镜头特写，雨夜赛博朋克霓虹光影，水洼倒影，电影质感',
+      });
+      const generatorNode = workflow.addCanvasNode('model-call', { x: 460, y: 200 }, {
+        title: '关键帧生成器',
+      });
+      const videoNode = workflow.addCanvasNode('video', { x: 880, y: 180 }, {
+        title: '视频生成管线',
+      });
+      workflow.addCanvasEdge({
+        fromNodeId: promptNode.id,
+        fromHandle: 'right',
+        fromPortId: 'text-out',
+        toNodeId: generatorNode.id,
+        toHandle: 'left',
+        toPortId: 'generator-prompt-in',
+        type: 'prompt',
+      });
+      workflow.addCanvasEdge({
+        fromNodeId: generatorNode.id,
+        fromHandle: 'right',
+        fromPortId: 'generator-images-out',
+        toNodeId: videoNode.id,
+        toHandle: 'input',
+        toPortId: 'video-in',
+        type: 'result',
+      });
+    } else if (options?.template === 'ecommerce') {
+      const promptNode = workflow.addCanvasNode('text', { x: 80, y: 220 }, {
+        title: '商品卖点文案',
+        prompt: '高端护肤精华液，极简大理石台面，柔和晨光，高级感电商静物摄影',
+      });
+      const posterNode = workflow.addCanvasNode('model-call', { x: 480, y: 200 }, {
+        title: '电商海报工作流',
+      });
+      workflow.addCanvasEdge({
+        fromNodeId: promptNode.id,
+        fromHandle: 'right',
+        fromPortId: 'text-out',
+        toNodeId: posterNode.id,
+        toHandle: 'left',
+        toPortId: 'generator-prompt-in',
+        type: 'prompt',
+      });
+    }
+
+    workflow.persistCanvasState();
     broadcastProjectsChanged();
     setAppState({
       projects: projectRepository.readProjects(),
@@ -180,8 +292,12 @@ export function useAppController() {
     return project.id;
   }
 
-  function createAndEnterProject() {
-    return createAndOpenProject('canvas-workspace');
+  function createAndEnterProject(options?: {
+    name?: string;
+    initialPrompt?: string;
+    template?: 'text-to-image' | 'video-flow' | 'ecommerce' | 'blank';
+  }) {
+    return createAndOpenProject('canvas', options);
   }
 
   async function exportExistingProject(projectId: string) {
@@ -334,6 +450,7 @@ export function useAppController() {
 
   return {
     appState,
+    previewByProject,
     assetLibraryOpen,
     currentProjectName,
     deleteTargetProject,

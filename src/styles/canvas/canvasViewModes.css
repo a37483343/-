@@ -1,0 +1,140 @@
+/* =========================================================
+   Canvas View Modes: Canvas / Flow / Prototype / Preview
+   ========================================================= */
+
+/* ---------------------------------------------------------
+   1. Canvas Mode: Default Full-featured editing (Base)
+   --------------------------------------------------------- */
+.workflow-canvas.canvas-mode-canvas {
+  /* Default interactive canvas behavior */
+}
+
+/* ---------------------------------------------------------
+   2. Flow Mode: Workflow Topology & Active Streaming
+   --------------------------------------------------------- */
+.workflow-canvas.canvas-mode-flow .canvas-edge {
+  stroke-width: 3px !important;
+  opacity: 1 !important;
+  transition: stroke 200ms ease, stroke-width 200ms ease;
+}
+
+.workflow-canvas.canvas-mode-flow .canvas-edge-ambient-glow {
+  opacity: 0.6 !important;
+  stroke: #00F59B !important;
+  stroke-width: 8px !important;
+  filter: blur(4px) !important;
+  transition: opacity 200ms ease;
+}
+
+.workflow-canvas.canvas-mode-flow .canvas-edge-idle-stream {
+  display: block !important;
+  stroke: #00F59B !important;
+  stroke-width: 2px !important;
+  stroke-dasharray: 6 8 !important;
+  animation: canvasFlowPulse 1.8s linear infinite !important;
+  opacity: 0.85 !important;
+}
+
+@keyframes canvasFlowPulse {
+  from {
+    stroke-dashoffset: 28;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Accentuate connection port handles */
+.workflow-canvas.canvas-mode-flow .canvas-port-handle,
+.workflow-canvas.canvas-mode-flow .port-handle,
+.workflow-canvas.canvas-mode-flow .canvas-node-port {
+  box-shadow: 0 0 10px rgba(0, 245, 155, 0.65) !important;
+  border-color: #00F59B !important;
+  transform: scale(1.15) !important;
+  transition: all 180ms ease !important;
+}
+
+/* Subtle cyber-flow border on node cards */
+.workflow-canvas.canvas-mode-flow .canvas-node-card-shell {
+  border-color: rgba(0, 245, 155, 0.22) !important;
+}
+
+.workflow-canvas.canvas-mode-flow .canvas-node-card-shell.is-selected {
+  border-color: #00F59B !important;
+  box-shadow: 0 0 24px rgba(0, 245, 155, 0.45) !important;
+}
+
+/* ---------------------------------------------------------
+   3. Prototype Mode: Input / Output Debugging & Interactive Tuning
+   --------------------------------------------------------- */
+/* Input source nodes (Prompt, Text, Media Prompt) highlighted in cyan */
+.workflow-canvas.canvas-mode-prototype [data-node-type="prompt"] .canvas-node-card-shell,
+.workflow-canvas.canvas-mode-prototype [data-node-type="text"] .canvas-node-card-shell,
+.workflow-canvas.canvas-mode-prototype [data-node-type="media-prompt"] .canvas-node-card-shell {
+  border-color: rgba(56, 189, 248, 0.55) !important;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.25) !important;
+}
+
+/* Output / Result nodes (Result, Image, Video) highlighted in purple / emerald */
+.workflow-canvas.canvas-mode-prototype [data-node-type="result"] .canvas-node-card-shell,
+.workflow-canvas.canvas-mode-prototype [data-node-type="image"] .canvas-node-card-shell,
+.workflow-canvas.canvas-mode-prototype [data-node-type="video"] .canvas-node-card-shell {
+  border-color: rgba(168, 85, 247, 0.55) !important;
+  box-shadow: 0 0 20px rgba(168, 85, 247, 0.28) !important;
+}
+
+/* Generator & Model call execution focus */
+.workflow-canvas.canvas-mode-prototype [data-node-type="model-call"] .canvas-node-card-shell,
+.workflow-canvas.canvas-mode-prototype [data-node-type="generator"] .canvas-node-card-shell {
+  border-color: rgba(0, 245, 155, 0.4) !important;
+  box-shadow: 0 0 16px rgba(0, 245, 155, 0.2) !important;
+}
+
+/* ---------------------------------------------------------
+   4. Preview Mode: Distraction-Free Showcase & Gallery
+   --------------------------------------------------------- */
+/* Completely hide ports & wiring targets */
+.workflow-canvas.canvas-mode-preview .canvas-port-handle,
+.workflow-canvas.canvas-mode-preview .port-handle,
+.workflow-canvas.canvas-mode-preview .canvas-node-port,
+.workflow-canvas.canvas-mode-preview .canvas-node-ports,
+.workflow-canvas.canvas-mode-preview .canvas-edge-hit-path {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* Subdue connection edges in preview so they do not distract from the art */
+.workflow-canvas.canvas-mode-preview .canvas-edge {
+  opacity: 0.18 !important;
+  stroke-dasharray: 4 6 !important;
+}
+
+.workflow-canvas.canvas-mode-preview .canvas-edge-ambient-glow,
+.workflow-canvas.canvas-mode-preview .canvas-edge-idle-stream,
+.workflow-canvas.canvas-mode-preview .canvas-edge-particle-pulse {
+  opacity: 0 !important;
+}
+
+/* Hide editing frames, resize handles, and action buttons */
+.workflow-canvas.canvas-mode-preview .canvas-node-selection-outline,
+.workflow-canvas.canvas-mode-preview .node-resize-handle,
+.workflow-canvas.canvas-mode-preview .canvas-selection-box,
+.workflow-canvas.canvas-mode-preview .canvas-node-card-actions {
+  display: none !important;
+}
+
+/* Gallery elevated cards with deep shadows */
+.workflow-canvas.canvas-mode-preview .canvas-node-card-shell {
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Dim the workspace navigation rail when previewing, bring back on hover */
+.workflow-canvas.canvas-mode-preview .canvas-workspace-rail {
+  opacity: 0.25 !important;
+  transition: opacity 220ms ease;
+}
+
+.workflow-canvas.canvas-mode-preview .canvas-workspace-rail:hover {
+  opacity: 1 !important;
+}

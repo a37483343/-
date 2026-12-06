@@ -111,8 +111,8 @@ try {
     throw new Error('F3 did not open node search.');
   }
   const searchInput = menu().getByRole('textbox', { name: '搜索节点或工作流' }).first();
-  await searchInput.fill('机位');
-  await menu().getByRole('menuitem', { name: /Shotblock 3D/ }).waitFor({ state: 'visible' });
+  await searchInput.fill('批次');
+  await menu().getByRole('menuitem', { name: /循环节点/ }).waitFor({ state: 'visible' });
   await page.keyboard.press('Escape');
   if (await menu().getAttribute('data-menu-mode') !== 'pinned') {
     throw new Error('Escape from search did not return to the pinned wheel.');

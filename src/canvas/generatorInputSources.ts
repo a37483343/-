@@ -1,5 +1,6 @@
 import type { CanvasEdgeData, CanvasNodeData } from '../types';
 import { PORTS } from './nodes/ports';
+import { evaluateLoopPrompt } from './nodes/loop/loopHelpers';
 
 export interface GeneratorTextInputSource {
   edgeId: string;
@@ -17,6 +18,12 @@ export interface GeneratorInputPortIds {
 }
 
 export function textOutputForGeneratorSource(node?: CanvasNodeData) {
+  if (node?.type === 'loop' && node.loopState) {
+    if (node.textOutput?.trim()) {
+      return node.textOutput.trim();
+    }
+    return evaluateLoopPrompt(node.loopState, node.loopState.currentRound || 1);
+  }
   return node?.textOutput?.trim() || node?.prompt?.trim() || '';
 }
 

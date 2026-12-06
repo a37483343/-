@@ -83,7 +83,7 @@ export function CanvasNodeCardShell({
   return (
     <div
       ref={nodeRef}
-      className={[className, templateClassName].filter(Boolean).join(' ')}
+      className={[className, templateClassName, `canvas-node--status-${node.status || 'idle'}`].filter(Boolean).join(' ')}
       data-testid="canvas-node-card"
       data-canvas-surface="node-card"
       data-canvas-node-status={node.status}

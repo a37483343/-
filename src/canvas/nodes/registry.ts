@@ -16,6 +16,7 @@ export type CanvasNodeExecutor = (
 export interface CanvasNodeRegistryExecutors {
   runAgent: CanvasNodeExecutor;
   runGenerator: CanvasNodeExecutor;
+  runLoop: CanvasNodeExecutor;
   runMetaInstruction: CanvasNodeExecutor;
   runVideo: CanvasNodeExecutor;
 }
@@ -24,6 +25,7 @@ export function createCanvasNodeDefinitions(executors: CanvasNodeRegistryExecuto
   const executorByKey: Record<CanvasNodePluginExecutorKey, CanvasNodeExecutor> = {
     agent: executors.runAgent,
     generator: executors.runGenerator,
+    loop: executors.runLoop,
     'meta-instruction': executors.runMetaInstruction,
     video: executors.runVideo,
   };

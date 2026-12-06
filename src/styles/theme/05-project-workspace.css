@@ -6,21 +6,18 @@
   min-height: 100vh;
   padding: 48px 24px;
   place-items: center;
-  background: #f5f6f8;
-  color: #18191b;
+  background: var(--background-primary);
+  color: var(--text-primary);
 }
 
 .project-workspace-panel {
   width: min(1160px, calc(100vw - 48px));
   min-height: min(492px, calc(100vh - 96px));
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--border-default);
   border-radius: 16px;
   padding: 26px;
-  background: rgba(255, 255, 255, 0.85);
-  box-shadow:
-    0 1px 3px rgba(0, 0, 0, 0.02),
-    0 24px 64px -8px rgba(0, 0, 0, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  background: var(--surface);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
   backdrop-filter: blur(24px) saturate(180%);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
 }
@@ -222,7 +219,7 @@
   padding: 16px;
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 14px;
-  background: #ffffff;
+  background: var(--surface, #11141B);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
   transition:
     border-color 160ms ease,
@@ -234,7 +231,7 @@
 .project-card:hover {
   transform: translateY(-2px);
   border-color: rgba(36, 40, 49, 0.25);
-  background: #ffffff;
+  background: var(--surface-elevated, #171B24);
   box-shadow: 0 12px 32px -4px rgba(0, 0, 0, 0.06);
 }
 
@@ -298,13 +295,13 @@
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 6px;
   color: #5e6673;
-  background: #ffffff;
+  background: var(--surface-elevated, #171B24);
 }
 
 .project-card-icon-button:hover {
   color: #18191b;
   border-color: #242831;
-  background: #f8fafc;
+  background: var(--surface-hover, #1C222E);
 }
 
 .project-rename-input {
@@ -314,7 +311,7 @@
   border-radius: 6px;
   padding: 0 10px;
   color: #18191b;
-  background: #ffffff;
+  background: var(--surface-elevated, #171B24);
   font-size: 14px;
   font-weight: 600;
   outline: none;
@@ -336,7 +333,7 @@
   place-items: center;
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 10px;
-  background: #f8fafc;
+  background: var(--surface-elevated, #171B24);
 }
 
 .project-preview::after {
@@ -351,7 +348,7 @@
 
 .project-preview.has-preview {
   border-color: rgba(0, 0, 0, 0.08);
-  background: #f8fafc;
+  background: var(--surface-elevated, #171B24);
   box-shadow: none;
 }
 
@@ -411,19 +408,18 @@
 
 .project-card-actions > .ghost-button:first-child {
   border: 1px solid rgba(0, 0, 0, 0.08);
-  background: #ffffff;
-  color: #18191b;
+  background: var(--surface-elevated, #171B24); color: var(--text-primary, #F5F7FA);
 }
 
 .project-card-actions > .ghost-button:first-child:hover {
   border-color: #242831;
-  background: #f8fafc;
+  background: var(--surface-hover, #1C222E);
 }
 
 .project-delete-button {
   border: 1px solid rgba(0, 0, 0, 0.08);
   color: #5e6673;
-  background: #ffffff;
+  background: var(--surface-elevated, #171B24);
 }
 
 .project-delete-button:hover {
@@ -453,7 +449,7 @@
   border-radius: 14px;
   padding: 24px 24px 20px;
   color: #18191b;
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--surface-elevated, #171B24);
   backdrop-filter: blur(24px) saturate(180%);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
   box-shadow:
@@ -501,12 +497,12 @@
 .project-delete-dialog-actions > .ghost-button {
   border: 1px solid rgba(0, 0, 0, 0.08);
   color: #18191b;
-  background: #ffffff;
+  background: var(--surface, #11141B);
 }
 
 .project-delete-dialog-actions > .ghost-button:hover {
   border-color: rgba(0, 0, 0, 0.16);
-  background: #f8fafc;
+  background: var(--surface-hover, #1C222E);
 }
 
 
@@ -528,16 +524,13 @@
   max-height: min(780px, calc(100vh - 48px));
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--border-default);
   border-radius: 16px;
-  color: #18191b;
-  background: rgba(255, 255, 255, 0.85);
+  color: var(--text-primary);
+  background: var(--surface-elevated);
   backdrop-filter: blur(24px) saturate(180%);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
-  box-shadow:
-    0 1px 3px rgba(0, 0, 0, 0.02),
-    0 24px 64px -8px rgba(0, 0, 0, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7);
 }
 
 .asset-library-dialog-header {
@@ -570,7 +563,7 @@
 
 .asset-library-dialog h2 {
   margin: 0;
-  color: #18191b;
+  color: var(--text-primary, #F5F7FA);
   font-size: 18px;
   font-weight: 600;
   line-height: 1.2;
@@ -607,8 +600,8 @@
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 8px;
   padding: 0 10px;
-  color: #18191b;
-  background: #ffffff;
+  color: var(--text-primary, #F5F7FA);
+  background: var(--surface, #11141B);
   outline: none;
 }
 
@@ -625,7 +618,7 @@
   border-radius: 12px;
   padding: 14px;
   color: #5e6673;
-  background: #ffffff;
+  background: var(--surface, #11141B);
   font-size: 13px;
 }
 
@@ -651,7 +644,7 @@
   overflow: hidden;
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 12px;
-  background: #ffffff;
+  background: var(--surface, #11141B);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
 }
 
@@ -660,7 +653,7 @@
   aspect-ratio: 4 / 3;
   overflow: hidden;
   place-items: center;
-  background: #f8fafc;
+  background: var(--surface-elevated, #171B24);
 }
 
 .asset-library-card-preview img {

@@ -30,7 +30,7 @@
 
 .workflow-canvas .canvas-node.ecommerce-poster-node:not(.is-selected):not(.selected):hover .meta-instruction-output-stage {
   border-color: rgba(36, 40, 49, 0.15) !important;
-  background: rgba(255, 255, 255, 0.95) !important;
+  background: var(--surface-elevated, #171B24) !important;
 }
 
 

@@ -3,6 +3,7 @@ import type {
   CanvasGenerationHistoryItem,
   CanvasNodeData,
   CanvasPrefs,
+  CanvasViewMode,
 } from '../../types';
 import { PORTS } from '../../canvas/nodeRegistry';
 import { isMetaInstructionNodeType } from '../../canvas/metaInstructionKinds';
@@ -135,10 +136,18 @@ export function normalizeCanvasEdges(edges?: CanvasEdgeData[], nodes?: CanvasNod
   return normalizeReferenceInputHandles(normalized, PORTS.generatorReferencesIn);
 }
 
+function normalizeCanvasViewMode(mode?: unknown): CanvasViewMode {
+  if (mode === 'Flow' || mode === 'Prototype' || mode === 'Preview') {
+    return mode;
+  }
+  return 'Canvas';
+}
+
 export function normalizeCanvasPrefs(prefs?: Partial<CanvasPrefs>): CanvasPrefs {
   return {
     compactTopbar: prefs?.compactTopbar ?? defaultCanvasPrefs.compactTopbar,
     reduceTransparency: prefs?.reduceTransparency ?? defaultCanvasPrefs.reduceTransparency,
     showMinimap: prefs?.showMinimap ?? defaultCanvasPrefs.showMinimap,
+    viewMode: normalizeCanvasViewMode(prefs?.viewMode),
   };
 }

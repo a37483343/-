@@ -6,6 +6,7 @@ import {
   FileVideo,
   Image as ImageIcon,
   MessageSquare,
+  Repeat,
   Send,
   Settings2,
   ShoppingBag,
@@ -25,7 +26,6 @@ export const AGENT_KNOWLEDGE_TEST_PROMPT = [
 ].join('\n');
 
 const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
-  shotblock: { label: 'Shotblock 3D storyboard', icon: <Clapperboard size={18} /> },
   [ECOMMERCE_POSTER_NODE_TYPE]: { label: '电商海报通用节点', icon: <ShoppingBag size={18} /> },
   prompt: { label: 'Prompt 节点', icon: <MessageSquare size={18} /> },
   'model-call': { label: '模型调用节点', icon: <Send size={18} /> },
@@ -39,12 +39,12 @@ const typeMeta: Record<CanvasNodeType, { label: string; icon: ReactNode }> = {
   audio: { label: '音频', icon: <FileAudio size={18} /> },
   agent: { label: 'Agent', icon: <Bot size={18} /> },
   generator: { label: '图片生成', icon: <ImageIcon size={18} /> },
+  loop: { label: '循环节点', icon: <Repeat size={18} /> },
 };
 
 export function isResultNode(node: CanvasNodeData) {
   return node.type === 'result' || node.type === 'image';
 }
-
 export function hasInputPorts(node: CanvasNodeData) {
   return getNodeDefinition(node.type).ports.some((port) => port.direction === 'input');
 }

@@ -880,9 +880,16 @@ export function GeneratorPromptMentionEditor({
             )}
           </div>
         ) : null}
+        {promptFocusMode ? (
+          <div className="node-prompt-focus-statusbar" aria-hidden="true">
+            <span className="node-prompt-focus-counter">
+              {promptValue.length} 字符 · 约 {Math.max(1, Math.ceil(promptValue.length / 3.5))} Tokens
+            </span>
+            <span className="node-prompt-focus-hint">按 Esc 或点击收起</span>
+          </div>
+        ) : null}
         </div>
       </div>
     </>
   );
 }
-

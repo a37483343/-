@@ -1,103 +1,423 @@
-.workflow-canvas .canvas-topbar,
-.workflow-canvas .floating-glass-toolbar.canvas-topbar.canvas-topbar--miro {
-  top: 12px !important;
+/* =========================================================
+   Next-Gen Spatial Topbar: Floating Island Navigation
+   ========================================================= */
+
+#root .workflow-canvas .canvas-topbar--spatial-island,
+#root .workflow-canvas .canvas-topbar.canvas-topbar--spatial-island,
+.workflow-canvas .canvas-topbar--spatial-island,
+.workflow-canvas .canvas-topbar {
+  position: fixed !important;
+  top: 14px !important;
   left: 50% !important;
-  z-index: 50 !important;
-  width: min(1480px, calc(100vw - 28px)) !important;
-  min-height: 58px !important;
-  display: grid !important;
-  grid-template-columns: minmax(176px, 212px) minmax(0, 1fr) !important;
-  align-items: center !important;
-  gap: 12px !important;
-  padding: 8px 10px 8px 12px !important;
   transform: translateX(-50%) !important;
+  z-index: 200 !important;
+  pointer-events: auto !important;
+  width: min(1320px, calc(100vw - 32px)) !important;
+  min-height: 48px !important;
+  height: 48px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 16px !important;
+  padding: 6px 14px !important;
+  background: rgba(18, 21, 26, 0.88) !important;
+  backdrop-filter: blur(24px) !important;
+  -webkit-backdrop-filter: blur(24px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 9999px !important;
+  box-shadow: 0 8px 32px -4px rgba(0, 0, 0, 0.6), inset 0 1px 0 0 rgba(255, 255, 255, 0.12) !important;
+  color: #EDEDED !important;
 }
 
-.workflow-canvas .canvas-brand {
-  display: grid !important;
-  grid-template-columns: 28px minmax(0, 1fr) !important;
-  grid-template-rows: auto auto !important;
-  column-gap: 9px !important;
-  row-gap: 2px !important;
-  min-width: 0 !important;
-  color: var(--miro-ink) !important;
+#root .workflow-canvas .canvas-topbar--spatial-island * {
+  pointer-events: auto !important;
 }
 
-.workflow-canvas .canvas-brand svg,
-.workflow-canvas .canvas-brand-icon {
-  grid-row: 1 / span 2;
-  color: var(--miro-primary);
+/* 1. Left Segment: Project Info */
+.canvas-island-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 0 1 auto;
 }
 
-.workflow-canvas .canvas-brand-icon {
+.canvas-island-back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 28px;
   height: 28px;
-  align-self: center;
-  border-radius: 7px;
-  object-fit: contain;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #EDEDED;
+  cursor: pointer;
+  transition: all 140ms ease;
 }
 
-.workflow-canvas .canvas-brand strong,
-.workflow-canvas .canvas-brand span {
+.canvas-island-back-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.canvas-brand-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  font-size: 13px;
+}
+
+.canvas-project-title-btn {
+  background: transparent;
+  border: none;
+  padding: 2px 6px;
+  margin: -2px -6px;
+  border-radius: 6px;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  transition: background 140ms ease;
+}
+
+.canvas-project-title-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.canvas-project-title {
+  font-weight: 600;
+  color: #EDEDED;
+  max-width: 160px;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.workflow-canvas .canvas-brand strong {
-  color: var(--miro-ink) !important;
+.canvas-project-divider {
+  color: rgba(255, 255, 255, 0.2);
 }
 
-.workflow-canvas .canvas-brand span {
-  font-size: 11px !important;
-  line-height: 1.1 !important;
-  color: var(--miro-muted) !important;
+.canvas-canvas-name {
+  color: #94A3B8;
 }
 
-.workflow-canvas .canvas-topbar-actions {
-  display: flex !important;
-  flex-wrap: nowrap !important;
-  gap: 8px !important;
-}
-
-.workflow-canvas .canvas-topbar-group {
+.canvas-sync-status {
   display: inline-flex;
+  align-items: center;
   gap: 5px;
-  min-width: 0;
-  padding: 0 6px;
-  border-left: 1px solid var(--miro-border);
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: rgba(0, 245, 155, 0.08);
+  border: 1px solid rgba(0, 245, 155, 0.2);
 }
 
-.workflow-canvas .canvas-topbar-group:first-child {
-  border-left: 0;
+.canvas-sync-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #00F59B;
+  box-shadow: 0 0 6px #00F59B;
 }
 
-.workflow-canvas .canvas-tool-button {
-  gap: 6px !important;
-  min-width: 34px !important;
-  height: 34px !important;
-  padding: 0 9px !important;
-  white-space: nowrap !important;
+.canvas-sync-status small {
+  font-size: 11px;
+  color: #00F59B;
+  font-weight: 500;
 }
 
-.workflow-canvas .canvas-action-label {
+/* 2. Center Segment: Mode Switcher & Overflow */
+.canvas-island-center {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.canvas-mode-segmented {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 9999px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.canvas-mode-btn {
+  padding: 4px 13px;
+  border: none;
+  background: transparent;
+  color: #94A3B8;
   font-size: 12px;
+  font-weight: 500;
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: all 140ms ease;
 }
 
-.workflow-canvas .system-announcement-trigger.is-unread {
+.canvas-mode-btn:hover {
+  color: #EDEDED;
+}
+
+.canvas-mode-btn.is-active {
+  background: #222730;
+  color: #00F59B;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  font-weight: 600;
+}
+
+.canvas-island-overflow-wrap {
   position: relative;
-  border-color: var(--miro-blue) !important;
 }
 
-.workflow-canvas .system-announcement-trigger.is-unread::after {
-  content: "";
+.canvas-island-overflow-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #94A3B8;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.canvas-island-overflow-btn:hover,
+.canvas-island-overflow-btn.is-open {
+  background: rgba(255, 255, 255, 0.12);
+  color: #EDEDED;
+}
+
+.canvas-overflow-badge {
   position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 7px;
-  height: 7px;
-  border-radius: 16px;
-  background: var(--miro-red);
+  top: -2px;
+  right: -2px;
+  background: #EF4444;
+  color: #FFF;
+  font-size: 9px;
+  padding: 1px 4px;
+  border-radius: 9999px;
+}
+
+.canvas-island-overflow-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 210px;
+  background: #181C22;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.7);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 100;
+}
+
+.canvas-overflow-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: #EDEDED;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 120ms ease;
+}
+
+.canvas-overflow-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.canvas-overflow-item.is-active {
+  color: #00F59B;
+}
+
+.canvas-overflow-item.is-danger {
+  color: #EF4444;
+}
+
+.canvas-overflow-item.is-danger:hover {
+  background: rgba(239, 68, 68, 0.15);
+}
+
+.canvas-overflow-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.08);
+  margin: 4px 0;
+}
+
+/* 3. Right Segment: Actions */
+.canvas-island-right {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex: 0 0 auto !important;
+  flex-shrink: 0 !important;
+}
+
+.canvas-island-btn {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+  white-space: nowrap !important;
+  word-break: keep-all !important;
+  gap: 6px !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 13px !important;
+  border-radius: 9999px !important;
+  font-family: inherit !important;
+  font-size: 12px !important;
+  font-weight: 550 !important;
+  line-height: 1 !important;
+  letter-spacing: 0.02em !important;
+  -webkit-font-smoothing: antialiased !important;
+  cursor: pointer !important;
+  user-select: none !important;
+  transition: all 140ms ease !important;
+}
+
+.canvas-island-btn span {
+  display: inline-block !important;
+  white-space: nowrap !important;
+  word-break: keep-all !important;
+  line-height: 1 !important;
+}
+
+.canvas-island-btn svg {
+  flex-shrink: 0 !important;
+  display: block !important;
+}
+
+.canvas-island-btn--agent {
+  background: rgba(139, 92, 246, 0.14) !important;
+  border: 1px solid rgba(139, 92, 246, 0.38) !important;
+  color: #EDE9FE !important;
+}
+
+.canvas-island-btn--agent svg {
+  color: #A78BFA !important;
+  transition: transform 180ms ease, color 140ms ease;
+}
+
+.canvas-island-btn--agent:hover {
+  background: rgba(139, 92, 246, 0.24) !important;
+  border-color: rgba(167, 139, 250, 0.6) !important;
+  box-shadow: 0 0 14px rgba(139, 92, 246, 0.35) !important;
+  color: #FFFFFF !important;
+}
+
+.canvas-island-btn--agent:hover svg {
+  transform: scale(1.1);
+  color: #C4B5FD !important;
+}
+
+.canvas-island-btn--agent.is-active {
+  background: rgba(139, 92, 246, 0.32) !important;
+  border-color: #A78BFA !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 0 18px rgba(139, 92, 246, 0.5) !important;
+}
+
+.canvas-island-btn--agent.is-active svg {
+  color: #FFFFFF !important;
+}
+
+.canvas-island-btn--share {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  color: #EDEDED !important;
+}
+
+.canvas-island-btn--share svg {
+  color: #94A3B8 !important;
+  transition: color 140ms ease;
+}
+
+.canvas-island-btn--share:hover {
+  background: rgba(255, 255, 255, 0.12) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+  color: #FFFFFF !important;
+}
+
+.canvas-island-btn--share:hover svg {
+  color: #FFFFFF !important;
+}
+
+.canvas-island-run-group {
+  display: inline-flex !important;
+  align-items: center !important;
+  flex-shrink: 0 !important;
+  height: 32px !important;
+  border-radius: 9999px !important;
+  background: #00F59B !important;
+  box-shadow: 0 0 16px rgba(0, 245, 155, 0.35) !important;
+  overflow: hidden !important;
+}
+
+.canvas-island-btn--run {
+  background: #00F59B !important;
+  color: #0B0D10 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  font-weight: 650 !important;
+  padding: 0 13px 0 11px !important;
+  height: 32px !important;
+  gap: 5px !important;
+}
+
+.canvas-island-btn--run svg {
+  color: #0B0D10 !important;
+}
+
+.canvas-island-btn--run:hover {
+  background: #00DF8D !important;
+}
+
+.canvas-island-btn--stop {
+  background: #00DF8D !important;
+  color: #0B0D10 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  border-left: 1px solid rgba(11, 13, 16, 0.18) !important;
+  padding: 0 !important;
+  width: 28px !important;
+  height: 32px !important;
+  justify-content: center !important;
+}
+
+.canvas-island-btn--stop svg {
+  color: #0B0D10 !important;
+}
+
+.canvas-island-btn--stop:hover {
+  background: #EF4444 !important;
+  color: #FFF !important;
+}
+
+.canvas-island-btn--stop:hover svg {
+  color: #FFFFFF !important;
+}
+
+/* Responsive safety: prevent header clipping on smaller screens */
+@media (max-width: 1080px) {
+  .canvas-sync-status {
+    display: none !important;
+  }
 }
 

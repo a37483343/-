@@ -3,6 +3,7 @@ import type { CanvasSpatialIndex } from '../canvas/canvasSpatialIndex';
 import type { CanvasSnapFeedback, CanvasSnapGuide } from './useCanvasInteractionLayer';
 import type { CanvasNodeData, CanvasPoint, CanvasViewport } from '../types';
 import { markCanvasPerf, measureCanvasPerf, recordCanvasDiagnosticEvent } from '../utils/canvasPerf';
+import { playNodeDrop, playNodeLift, playSnap } from '../canvas/interaction/canvasAudio';
 
 export interface NodeDragBounds {
   left: number;
@@ -101,6 +102,7 @@ export function useNodeDragController({
   const pointRef = useRef<{ clientX: number; clientY: number } | null>(null);
   const deltaRef = useRef<{ x: number; y: number } | null>(null);
   const frameTickRef = useRef(0);
+  const lastSnapGuideCountRef = useRef(0);
 
   const flushFrame = useCallback(() => {
     frameRef.current = null;
@@ -126,6 +128,7 @@ export function useNodeDragController({
       }
       session.moved = true;
       session.firstFrameMeasured = true;
+      playNodeLift();
       onFirstMove(session);
     }
 
@@ -172,6 +175,11 @@ export function useNodeDragController({
       syncRaster: false,
       syncEdgeHitPath: false,
     });
+    if (snapped.guides.length > 0 && lastSnapGuideCountRef.current === 0) {
+      playSnap();
+    }
+    lastSnapGuideCountRef.current = snapped.guides.length;
+
     applySnapGuidePreview(snapped.guides, snapped.feedback);
     measureCanvasPerf('nodeDrag.frame', 'nodeDrag.frame.start');
   }, [
@@ -229,6 +237,9 @@ export function useNodeDragController({
     const session = sessionRef.current;
     if (!session?.previewPositions.size) {
       return [];
+    }
+    if (session.moved) {
+      playNodeDrop();
     }
     applyNodePreviewPositions(session.previewPositions, session.draggedIdSet, { syncEdges: true });
     return Array.from(session.previewPositions, ([id, position]) => ({

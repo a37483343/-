@@ -19,11 +19,11 @@ export type CanvasNodeType =
   | 'api'
   | 'text'
   | 'image'
-  | 'shotblock'
   | 'video'
   | 'audio'
   | 'agent'
-  | 'generator';
+  | 'generator'
+  | 'loop';
 
 export type CanvasNodeStatus = 'idle' | 'running' | 'success' | 'error' | 'generating' | 'failed';
 
@@ -228,10 +228,13 @@ export interface CanvasViewport extends CanvasPoint {
 
 export type CanvasPanMode = 'wheel' | 'space-left';
 
+export type CanvasViewMode = 'Canvas' | 'Flow' | 'Prototype' | 'Preview';
+
 export interface CanvasPrefs {
   compactTopbar: boolean;
   reduceTransparency: boolean;
   showMinimap: boolean;
+  viewMode?: CanvasViewMode;
 }
 
 export interface CanvasSize {
@@ -726,18 +729,6 @@ export interface CanvasNodeWorkflowTemplateMeta {
   stepLabel: string;
 }
 
-export interface CanvasShotblockState {
-  storageScopeId: string;
-  projectName: string;
-  sceneName: string;
-  targetModel: string;
-  aspectId: string;
-  actorCount: number;
-  propCount: number;
-  cameraCount: number;
-  shotCount: number;
-  updatedAt: string;
-}
 
 export type CanvasMultiAngleMode = 'single' | 'orbit';
 export type CanvasMultiAnglePresetId =
@@ -775,6 +766,19 @@ export interface CanvasMultiAngleState {
   variantCount: CanvasMultiAngleVariantCount;
 }
 
+export type CanvasLoopMode = 'serial' | 'parallel';
+
+export interface CanvasLoopState {
+  count: number;
+  mode: CanvasLoopMode;
+  enableImage: boolean;
+  enablePrompt: boolean;
+  loopStart: number;
+  batchSize: number;
+  variablePrompt: string;
+  currentRound?: number;
+}
+
 export interface CanvasNodeData {
   id: string;
   type: CanvasNodeType;
@@ -784,6 +788,7 @@ export interface CanvasNodeData {
   assetId?: string;
   prompt?: string;
   textOutput?: string;
+  loopState?: CanvasLoopState;
   metaInstructionState?: CanvasMetaInstructionState;
   displayAspectRatio?: CanvasGenerationConfig['aspectRatio'];
   imagePreviewMode?: CanvasImagePreviewMode;
@@ -798,7 +803,6 @@ export interface CanvasNodeData {
   promptDiagnostic?: CanvasPromptDiagnosticState;
   imageEditState?: CanvasImageEditState;
   multiAngleState?: CanvasMultiAngleState;
-  shotblockState?: CanvasShotblockState;
   workflowTemplate?: CanvasNodeWorkflowTemplateMeta;
   status: CanvasNodeStatus;
   error?: string;

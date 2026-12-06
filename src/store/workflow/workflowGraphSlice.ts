@@ -11,6 +11,7 @@ import {
   moveCanvasNodesState,
   setCanvasGraphState,
   undoCanvasState,
+  redoCanvasState,
   updateCanvasNodesState,
   updateCanvasNodeState,
 } from './workflowCanvasMutations';
@@ -32,7 +33,8 @@ type WorkflowGraphAction =
   | 'deleteCanvasEdge'
   | 'setCanvasGraph'
   | 'clearCanvasGraph'
-  | 'undoCanvas';
+  | 'undoCanvas'
+  | 'redoCanvas';
 
 export const createWorkflowGraphSlice: WorkflowStoreSlice<WorkflowGraphAction> = (set, get) => ({
   addCanvasNode: (type, position, patch = {}, options) => {
@@ -187,6 +189,19 @@ export const createWorkflowGraphSlice: WorkflowStoreSlice<WorkflowGraphAction> =
     let restored = false;
     set((state) => {
       const result = undoCanvasState(state);
+      if (!result.restored) {
+        return state;
+      }
+      restored = true;
+      persistWorkflowState(result.state, { immediate: true });
+      return result.state;
+    });
+    return restored;
+  },
+  redoCanvas: () => {
+    let restored = false;
+    set((state) => {
+      const result = redoCanvasState(state);
       if (!result.restored) {
         return state;
       }

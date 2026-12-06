@@ -1198,18 +1198,24 @@
 
 .workflow-canvas .connection-action-menu {
   z-index: 70;
-  width: 244px;
+  width: 256px;
   border-radius: 16px;
   padding: 10px;
+  background: var(--surface-elevated, #171B24);
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08));
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35);
+}
+
+.workflow-canvas.theme-dark .connection-action-menu,
+html[data-canvas-theme="dark"] .workflow-canvas .connection-action-menu {
   background: rgba(30, 31, 31, 0.96);
-  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.52);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: none;
 }
 
 .workflow-canvas .connection-action-item {
   min-height: 48px;
-  border-radius: 16px;
+  border-radius: 12px;
 }
 
 @keyframes draft-line-flow {
@@ -1274,10 +1280,10 @@
   padding: 12px 14px 12px !important;
   gap: 10px !important;
   overflow: auto !important;
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
   border-radius: 14px !important;
-  background: rgba(255, 255, 255, 0.9) !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 20px 52px -8px rgba(0, 0, 0, 0.1) !important;
+  background: rgba(17, 20, 27, 0.94) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2), 0 20px 52px -8px rgba(0, 0, 0, 0.5) !important;
   backdrop-filter: blur(24px) saturate(180%) !important;
   -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
   transform: none !important;
@@ -1296,11 +1302,11 @@
 .workflow-canvas .canvas-node.generator-node.selected .node-prompt-field {
   border: 1px solid rgba(0, 0, 0, 0.08) !important;
   border-radius: 10px !important;
-  color: #18191b !important;
-  background: #ffffff !important;
+  color: var(--text-primary, #F5F7FA) !important;
+  background: var(--surface-elevated, #171B24) !important;
   font-size: 13px !important;
   line-height: 1.55 !important;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.02) !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.2) !important;
 }
 
 .workflow-canvas .canvas-node.generator-node.is-selected .node-prompt-field::placeholder,
@@ -1312,15 +1318,15 @@
 .workflow-canvas .canvas-node.generator-node.selected .node-mode-chips button {
   border: 1px solid rgba(0, 0, 0, 0.08) !important;
   border-radius: 8px !important;
-  color: #5e6673 !important;
-  background: #ffffff !important;
+  color: var(--text-secondary, #A7AFBE) !important;
+  background: var(--surface-elevated, #171B24) !important;
 }
 
 .workflow-canvas .canvas-node.generator-node.is-selected .node-mode-chips button.is-active,
 .workflow-canvas .canvas-node.generator-node.selected .node-mode-chips button.is-active {
-  border-color: #242831 !important;
-  color: #ffffff !important;
-  background: #242831 !important;
+  border-color: var(--accent-ai, #4ADE80) !important;
+  color: #080A0F !important;
+  background: var(--accent-ai, #4ADE80) !important;
 }
 
 .workflow-canvas .canvas-node.generator-node.is-selected .node-source-row,
@@ -1331,8 +1337,8 @@
 .workflow-canvas .canvas-node.generator-node.is-selected .generator-input-summary,
 .workflow-canvas .canvas-node.generator-node.selected .generator-input-summary {
   border: 1px solid rgba(0, 0, 0, 0.08) !important;
-  color: #5e6673 !important;
-  background: #f8fafc !important;
+  color: var(--text-secondary, #A7AFBE) !important;
+  background: var(--surface, #11141B) !important;
 }
 
 .workflow-canvas .canvas-node.generator-node.is-selected .generator-toolbar label,
@@ -1343,10 +1349,10 @@
 .workflow-canvas .canvas-node.generator-node.selected .generator-toolbar select,
 .workflow-canvas .canvas-node.generator-node.selected .generator-select-shell,
 .workflow-canvas .canvas-node.generator-node.selected .generator-model-trigger {
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
   border-radius: 8px !important;
-  color: #18191b !important;
-  background: #ffffff !important;
+  color: var(--text-primary, #F5F7FA) !important;
+  background: var(--surface-elevated, #171B24) !important;
 }
 
 .workflow-canvas .canvas-node.generator-node.is-selected .generator-select-value,
@@ -1361,9 +1367,9 @@
 .workflow-canvas .canvas-node.generator-node.selected .generate-submit {
   border-radius: 8px !important;
   border: 0 !important;
-  color: #ffffff !important;
-  background: #242831 !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 8px 24px -4px rgba(0, 0, 0, 0.12) !important;
+  color: #080A0F !important;
+  background: var(--accent-ai, #4ADE80) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2), 0 8px 24px -4px rgba(74, 222, 128, 0.3) !important;
 }
 
 .workflow-canvas .canvas-node.generator-node.is-selected .generated-strip,
@@ -1410,9 +1416,9 @@
   right: 14px !important;
   width: 30px !important;
   height: 30px !important;
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
-  background: #ffffff !important;
-  color: #5e6673 !important;
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.08)) !important;
+  background: var(--surface-elevated, #171B24) !important;
+  color: var(--text-secondary, #A7AFBE) !important;
 }
 
 .workflow-canvas .canvas-node.generator-node.is-selected .node-mode-chips,

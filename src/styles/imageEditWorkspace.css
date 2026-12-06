@@ -6,11 +6,11 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
-  color: #18191b;
-  color-scheme: light;
+  color: var(--text-primary);
+  color-scheme: dark;
   background:
-    radial-gradient(circle, rgba(60, 68, 80, 0.16) 1.2px, transparent 1.3px),
-    rgba(245, 246, 248, 0.85);
+    radial-gradient(circle, rgba(255, 255, 255, 0.06) 1.2px, transparent 1.3px),
+    rgba(8, 10, 15, 0.85);
   background-size: 24px 24px, auto;
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
@@ -599,14 +599,14 @@
   padding: 0 7px;
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 6px;
-  color: #18191b;
-  background: #ffffff;
-  color-scheme: light;
+  color: var(--text-primary, #F5F7FA);
+  background: var(--surface-elevated, #171B24);
+  color-scheme: dark;
 }
 
 .image-edit-layer__blend select option {
-  color: #18191b;
-  background: #ffffff;
+  color: var(--text-primary, #F5F7FA);
+  background: var(--surface-elevated, #171B24);
 }
 
 .image-edit-layer-hint {
@@ -1512,16 +1512,16 @@
 .image-edit-prompt-input-row textarea {
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 8px;
-  color: #18191b !important;
-  background: #ffffff !important;
-  color-scheme: light;
+  color: var(--text-primary, #F5F7FA) !important;
+  background: var(--surface-elevated, #171B24) !important;
+  color-scheme: dark;
 }
 
 .workflow-canvas .image-edit-workspace .image-edit-control-row select,
 .workflow-canvas .image-edit-workspace .image-edit-prompt-input-row textarea,
 .workflow-canvas .image-edit-workspace .image-edit-layer__name-input {
-  color: #18191b !important;
-  background: #ffffff !important;
+  color: var(--text-primary, #F5F7FA) !important;
+  background: var(--surface-elevated, #171B24) !important;
 }
 
 .image-edit-control-row select {

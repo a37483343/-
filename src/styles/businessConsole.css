@@ -5,12 +5,12 @@
 .business-service-error,
 .business-entitlement-page,
 .business-entitlement-loading {
-  --business-bg: #f4f6f5;
-  --business-surface: #ffffff;
-  --business-surface-soft: #eef1ef;
-  --business-ink: #171a18;
-  --business-muted: #667069;
-  --business-border: #dce2de;
+  --business-bg: var(--background-primary, #080A0F);
+  --business-surface: var(--surface, #11141B);
+  --business-surface-soft: var(--surface-elevated, #171B24);
+  --business-ink: var(--text-primary, #F5F7FA);
+  --business-muted: var(--text-secondary, #A7AFBE);
+  --business-border: var(--border-default, rgba(255, 255, 255, 0.08));
   --business-green: #237a4b;
   --business-green-dark: #185f39;
   --business-green-soft: #e6f3eb;
@@ -38,7 +38,7 @@
 .business-entitlement-loading {
   min-height: 100vh;
   color: #18191b;
-  background: #f5f6f8;
+  background: var(--background-primary, #080A0F);
   font-family: "Noto Sans SC Variable", "Microsoft YaHei", sans-serif;
   letter-spacing: 0;
 }
@@ -91,7 +91,7 @@
   width: min(650px, calc(100% - 32px));
   margin: auto;
   padding: 42px;
-  background: #ffffff;
+  background: var(--surface, #11141B);
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 14px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 16px 48px -8px rgba(0, 0, 0, 0.08);
@@ -835,7 +835,7 @@
   justify-content: space-between;
   height: 68px;
   padding: 0 32px;
-  background: rgba(255, 255, 255, 0.96);
+  background: rgba(17, 20, 27, 0.96);
   border-bottom: 1px solid var(--business-border);
   backdrop-filter: blur(12px);
 }
@@ -1186,8 +1186,8 @@
   min-height: 36px;
   gap: 6px;
   padding: 0 12px;
-  color: #334039;
-  background: #ffffff;
+  color: var(--text-primary, #F5F7FA);
+  background: var(--surface-elevated, #171B24);
   border: 1px solid #cbd4ce;
   border-radius: 5px;
   font-size: 12px;
@@ -1727,7 +1727,7 @@
   height: 38px;
   padding: 0 10px;
   color: var(--business-ink);
-  background: #ffffff;
+  background: var(--surface-elevated, #171B24);
   border: 1px solid #cbd4ce;
   border-radius: 5px;
   outline: none;
@@ -1911,8 +1911,8 @@
 
 .business-confirm-modal > div:last-child > button:first-child {
   min-height: 42px;
-  color: #465049;
-  background: #ffffff;
+  color: var(--text-primary, #F5F7FA);
+  background: var(--surface-elevated, #171B24);
   border: 1px solid #cbd4ce;
   border-radius: 6px;
 }
@@ -2003,7 +2003,7 @@
   height: 38px;
   padding: 0 10px;
   color: var(--business-ink);
-  background: #ffffff;
+  background: var(--surface-elevated, #171B24);
   border: 1px solid #cbd4ce;
   border-radius: 5px;
   outline: none;
@@ -2015,7 +2015,7 @@
 
 .business-product-fields input[readonly] {
   color: var(--business-muted);
-  background: #f0f3f1;
+  background: var(--surface, #11141B);
   border-color: var(--business-border);
   cursor: default;
 }

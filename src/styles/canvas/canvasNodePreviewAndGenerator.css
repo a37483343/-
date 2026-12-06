@@ -118,26 +118,22 @@
   width: 100% !important;
   height: 100% !important;
   min-height: 0 !important;
-  border: 1px solid rgba(62, 80, 96, 0.18) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
   border-radius: 16px !important;
   padding: 12px !important;
   overflow: hidden !important;
   contain: layout paint style !important;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.74), rgba(248, 250, 252, 0.96)),
-    var(--miro-surface) !important;
-  box-shadow: 0 16px 40px rgba(31, 39, 50, 0.14) !important;
+  background: #12151A !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45) !important;
 }
 
 .workflow-canvas.theme-dark .image-preview-node-stage,
 html[data-canvas-theme="dark"] .workflow-canvas .image-preview-node-stage,
 .workflow-canvas.theme-dark .canvas-node.free-node.free-node--image .image-preview-node-stage,
 html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node--image .image-preview-node-stage {
-  border-color: rgba(245, 245, 245, 0.14) !important;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.016)),
-    rgba(43, 43, 43, 0.95) !important;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.28) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  background: #12151A !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45) !important;
 }
 
 .workflow-canvas .image-preview-node-stage__header,
@@ -174,11 +170,11 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
   flex: 0 1 auto !important;
   min-width: 0 !important;
   max-width: 58% !important;
-  border: 1px solid var(--miro-border) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
   border-radius: 16px !important;
   padding: 4px 8px !important;
-  color: var(--miro-ink) !important;
-  background: var(--miro-surface-strong) !important;
+  color: #EDEDED !important;
+  background: #181C22 !important;
   font-size: 11px !important;
   font-weight: 900 !important;
   overflow: hidden !important;
@@ -191,9 +187,9 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
 }
 
 .workflow-canvas .image-preview-node-stage.is-generating .image-preview-node-stage__header strong {
-  border-color: color-mix(in srgb, var(--canvas-accent-lime) 45%, transparent) !important;
-  color: color-mix(in srgb, var(--canvas-accent-lime) 98%, var(--canvas-accent-ink)) !important;
-  background: var(--canvas-accent-soft) !important;
+  border-color: rgba(0, 245, 155, 0.35) !important;
+  color: #00F59B !important;
+  background: rgba(0, 245, 155, 0.1) !important;
 }
 
 .workflow-canvas .image-preview-node-stage__body {
@@ -201,11 +197,9 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
   min-width: 0 !important;
   min-height: 0 !important;
   overflow: hidden !important;
-  border: 1px solid var(--miro-border) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
   border-radius: 16px !important;
-  background:
-    linear-gradient(180deg, var(--miro-empty-preview-gloss-start), var(--miro-empty-preview-gloss-end)),
-    var(--miro-empty-preview) !important;
+  background: #0E1116 !important;
 }
 
 .workflow-canvas .image-preview-node-stage.is-generating .image-preview-node-stage__body {
@@ -238,11 +232,11 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
   place-items: center !important;
   min-width: 0 !important;
   min-height: 0 !important;
-  border: 1px solid var(--miro-border) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
   border-radius: 16px !important;
   padding: 0 !important;
   overflow: hidden !important;
-  background: var(--miro-surface-strong) !important;
+  background: #181C22 !important;
   cursor: zoom-in !important;
   contain: layout paint style !important;
 }
@@ -265,11 +259,12 @@ html[data-canvas-theme="dark"] .workflow-canvas .canvas-node.free-node.free-node
   width: 22px !important;
   height: 22px !important;
   border-radius: 16px !important;
-  color: rgba(12, 18, 22, 0.92) !important;
-  background: rgba(255, 255, 255, 0.88) !important;
+  color: #EDEDED !important;
+  background: rgba(18, 21, 26, 0.88) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
   font-size: 11px !important;
   font-weight: 950 !important;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4) !important;
 }
 
 .workflow-canvas .image-preview-node-tile--pending,

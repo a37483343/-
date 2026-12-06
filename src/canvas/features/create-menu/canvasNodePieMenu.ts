@@ -11,7 +11,7 @@ export type CanvasNodePiePrimaryActionId =
   | 'image-generation'
   | 'video'
   | 'agent'
-  | 'shotblock'
+  | 'loop'
   | 'text'
   | 'templates';
 
@@ -48,7 +48,7 @@ export const CANVAS_NODE_PIE_PRIMARY_ACTIONS: readonly CanvasNodePiePrimaryActio
   'image-generation',
   'video',
   'agent',
-  'shotblock',
+  'loop',
   'text',
   'templates',
   'upload',
@@ -97,13 +97,6 @@ export const CANVAS_NODE_PIE_ACTIONS: readonly CanvasNodePieActionDefinition[] =
     group: 'node',
   },
   {
-    id: 'shotblock',
-    label: 'Shotblock 3D',
-    description: '创建 3D 分镜节点',
-    aliases: ['3d', '分镜', '机位', 'shotblock', 'camera'],
-    group: 'node',
-  },
-  {
     id: 'text',
     label: '文本',
     description: '创建文本节点',
@@ -130,6 +123,13 @@ export const CANVAS_NODE_PIE_ACTIONS: readonly CanvasNodePieActionDefinition[] =
     description: '插入视频参考工作流',
     aliases: ['同款', '参考视频', 'workflow', 'reference'],
     group: 'template',
+  },
+  {
+    id: 'loop',
+    label: '循环节点',
+    description: '多轮循环与图片/提示词批次控制',
+    aliases: ['循环', '批次', '并发', 'loop', 'batch'],
+    group: 'node',
   },
   {
     id: 'paste',
